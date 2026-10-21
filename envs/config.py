@@ -12,8 +12,6 @@ import string
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 
 # Google Drive 桌面版的「我的雲端硬碟」資料夾名稱會跟著系統語系改變
@@ -104,6 +102,10 @@ def resolve_path(path: str | Path) -> Path:
 
 def load_yaml(path: str | Path) -> dict[str, Any]:
     """讀取 YAML 設定檔，回傳 dict（空檔案回傳空 dict）。"""
+
+    # 延遲匯入：sync_drive 這類只用路徑工具的指令不需要 PyYAML，
+    # 這樣在還沒安裝任何套件的新機器上也能先同步檔案。
+    import yaml
 
     target = resolve_path(path)
     with target.open("r", encoding="utf-8") as handle:

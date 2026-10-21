@@ -23,6 +23,20 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m scripts.run_smoke
 ```
 
+### 從任何資料夾執行（不用先 cd）
+
+如果常忘記先切到專案目錄，用 `run.ps1` 就好 —— 它會自動切到專案根目錄並使用 `.venv`：
+
+```powershell
+C:\Users\Walla\tetr\run.ps1 scripts.sync_drive --list-drives
+C:\Users\Walla\tetr\run.ps1 scripts.sync_drive --direction from_drive --subdirs checkpoints,runs
+C:\Users\Walla\tetr\run.ps1 scripts.train_il --epochs 3
+```
+
+> 常見錯誤：在其他資料夾執行 `python -m scripts.sync_drive` 會出現
+> `No module named 'scripts'`。那不是套件壞掉，只是**目前目錄不是專案根目錄**；
+> 用上面的 `run.ps1`，或先 `cd C:\Users\Walla\tetr` 即可。
+
 ## 常用指令
 
 | 目的 | 指令 |

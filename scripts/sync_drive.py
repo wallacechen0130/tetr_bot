@@ -6,12 +6,12 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from envs.config import find_google_drive_roots, normalize_user_path
-from trainers.common import write_json
 
 DEFAULT_SUBDIRS = ("datasets", "checkpoints", "logs")
 
@@ -60,6 +60,22 @@ def should_copy(src: Path, dst: Path, *, overwrite: bool = False) -> tuple[bool,
     return True, "source-newer"
 
 
+def parse_subdirs(values: list[str] | tuple[str, ...]) -> tuple[str, ...]:
+    """解析 ``--subdirs``。
+
+    PowerShell 對未加引號的 ``checkpoints,runs`` 處理方式不一致
+    （有時拆成兩個參數、有時合併成 ``"checkpoints runs"``），
+    因此這裡同時接受逗號與空白分隔，兩種寫法都能正常運作。
+    """
+
+    return tuple(
+        part
+        for item in values
+        for part in re.split(r"[,\s]+", str(item))
+        if part
+    )
+
+
 def sha256(path: Path, chunk: int = 1 << 20) -> str:
     """計算檔案雜湊（同步驗證用）。"""
 
@@ -97,9 +113,11 @@ def sync(src_root: Path, dst_root: Path, *, subdirs: tuple[str, ...] = DEFAULT_S
     """
 
     report = SyncReport()
+    missing: list[str] = []
     for name in subdirs:
         src = src_root / name
         if not src.exists():
+            missing.append(name)
             continue
         for path in src.rglob("*"):
             if path.is_dir():
@@ -119,6 +137,8 @@ def sync(src_root: Path, dst_root: Path, *, subdirs: tuple[str, ...] = DEFAULT_S
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, target)
             report.copied.append(str(relative))
+    if missing:
+        print(f"[sync_drive] 來源沒有這些子目錄，已略過：{', '.join(missing)}")
     return report
 
 
@@ -178,7 +198,12 @@ def main() -> None:
     parser.add_argument("--drive", default=os.environ.get("TETRIO_AI_DRIVE", ""), help="Drive 上的專案根目錄")
     parser.add_argument("--local", default=".")
     parser.add_argument("--direction", default="to_drive", choices=["to_drive", "from_drive"])
-    parser.add_argument("--subdirs", default=",".join(DEFAULT_SUBDIRS))
+    parser.add_argument(
+        "--subdirs",
+        nargs="+",
+        default=list(DEFAULT_SUBDIRS),
+        help="要同步的子目錄；可用空白或逗號分隔（例如：checkpoints,runs 或 checkpoints runs）",
+    )
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--out", default="logs/sync_report.json")
     parser.add_argument("--list-drives", action="store_true", help="列出偵測到的 Google Drive 資料夾後結束")
@@ -190,7 +215,9 @@ def main() -> None:
 
     local_root = normalize_user_path(args.local).resolve()
     drive_root = resolve_drive_root(args.drive)
-    subdirs = tuple(part.strip() for part in args.subdirs.split(",") if part.strip())
+    # PowerShell 會把未加引號的 `checkpoints,runs` 拆成兩個參數，
+    # 所以這裡同時接受「逗號分隔」與「空白分隔」兩種形式。
+    subdirs = parse_subdirs(args.subdirs)
     print(f"本機：{local_root}")
     print(f"Drive：{drive_root}")
     try:
@@ -206,9 +233,18 @@ def main() -> None:
             "路徑必須指向既有的「我的雲端硬碟」（或 My Drive）底下的資料夾。"
         ) from exc
     report.direction = args.direction
-    write_json(local_root / args.out, report.to_dict())
+    out_path = local_root / args.out
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(report.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
     summary = report.to_dict()
     print(json.dumps({k: v for k, v in summary.items() if not k.endswith("_files")}, indent=2, ensure_ascii=False))
+    if not (report.copied or report.skipped or report.kept_newer):
+        print(
+            f"\n⚠️ 沒有任何檔案被處理。\n"
+            f"   來源：{drive_root if args.direction == 'from_drive' else local_root}\n"
+            f"   子目錄：{subdirs}\n"
+            "   請確認 --drive 正確、且 --subdirs 指定的資料夾存在（可用 --list-drives 檢查）。"
+        )
     if report.kept_newer:
         print(f"\n有 {len(report.kept_newer)} 個檔案因為本機版本較新而保留（未覆蓋）：")
         for name in report.kept_newer[:10]:
