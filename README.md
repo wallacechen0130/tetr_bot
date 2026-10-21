@@ -44,6 +44,7 @@ C:\Users\Walla\tetr\run.ps1 scripts.train_il --epochs 3
 | 看 AI 打 40L（ASCII） | `python -m scripts.play_ascii --env-id Tetris40L-v0 --tier Advanced` |
 | 產生訓練資料 | `python -m scripts.generate_dataset --episodes 20 --workers 8` |
 | 模仿學習 | `python -m scripts.train_il --data-root datasets/heuristic-v1` |
+| DAgger（修正 IL 的誤差累積） | `python -m scripts.aggregate_dagger --model checkpoints/il/best.pt --episodes 40` |
 | PPO 微調 | `python -m scripts.train_ppo --timesteps 200000 --vec subproc` |
 | 評估（含七級保真度） | `python -m scripts.evaluate --agent heuristic --env-id Tetris40L-v0 --episodes 5` |
 | 難度保真度報表 | `python -m scripts.evaluate --difficulty-suite` |

@@ -81,6 +81,36 @@ python -m scripts.sync_drive --drive "G:\我的雲端硬碟\tetrio-ai"
 
 ## 已知限制
 
+### 準確率達標 ≠ 會玩：行為克隆的誤差累積（compounding error）
+
+**症狀**：IL 訓練到 28 epochs、top-1 = **0.4929**（已達階段目標 0.45），
+但實際下場 40L 只活 **30.7 顆**、0 行、終局 43 個洞；
+從它微調出來的 PPO 更差（**8 顆**就 top out）。
+
+**根因**：行為克隆只在「教師走過的盤面」上學習。模型一步走錯，
+就進入教師資料幾乎沒涵蓋的狀態，下一步更容易錯，錯誤會迅速累積。
+以 Tetris 為例，平均每步約一半機率選錯落點，幾顆方塊後盤面就會出現洞與高堆疊 ——
+**top-1 這個離線指標無法反映這種序列性的崩壞**。
+
+**解法（已實作）**：DAgger（Dataset Aggregation）
+
+```powershell
+# 讓目前模型自己玩，教師在「模型走到的盤面」上重新標註
+python -m scripts.aggregate_dagger --model checkpoints/il/best.pt \
+    --data-root datasets/heuristic-v1 --episodes 40 --beta 0.5
+
+# 重新訓練（新樣本已合併進同一份資料集）
+python -m scripts.train_il --data-root datasets/heuristic-v1 --epochs 30
+```
+
+* `beta` 是「聽教師的機率」：0.5 表示一半用教師動作（避免一路歪掉）、
+  一半用模型動作（才能蒐集到模型會犯錯的狀態）。
+* 建議跑 **3–5 輪**，每輪後重訓 IL；只看模型自己死的盤面，學到的修正最直接。
+* 第一輪實測：60 局、教師比例 0.51、新增 **3,832 筆**（資料集 2,067,063 筆 / 421 shards）。
+
+**給後續開發的建議**：評估 IL 時除了 top-1，一定要加上
+「實際下場存活顆數 / 完成 40L 的比率」，否則很容易出現「指標漂亮但不會玩」。
+
 ### Bug 5：`best.zip` 從來沒被存下來
 
 **症狀**：`python -m scripts.evaluate --agent policy --model checkpoints/ppo/best.zip`

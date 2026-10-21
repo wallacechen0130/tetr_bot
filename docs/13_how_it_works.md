@@ -380,6 +380,13 @@ A：那是 [Bug 1](12_known_issues.md)：`label_smoothing` 把被遮罩的 `-1e9
 A：因為 20.8% 的教師標籤本身是等價落點（分數差 < 0.5），精確匹配有結構性上限。
 看 `top1_tolerant` 更接近真實決策品質。
 
+**Q：IL top-1 已經 0.49 了，為什麼實戰還是很弱？**
+A：這是行為克隆的**誤差累積**問題。模型一步選錯就會走到教師資料沒涵蓋的盤面，
+之後更容易繼續錯。實測 top-1 0.4929 的模型在 40L 只活 30.7 顆、0 行、43 個洞。
+解法是 **DAgger**：讓模型自己玩、教師在模型走到的狀態上重新標註，把這些樣本加回資料集
+（`python -m scripts.aggregate_dagger --model checkpoints/il/best.pt --episodes 40`），再重訓 IL。
+詳見 [12_known_issues.md](12_known_issues.md)。
+
 **Q：PPO 的 `best.zip` 沒出現？**
 A：1) 確認跑到足夠 steps（`BestModelCallback` 需要至少 3 局結束）；
 2) 確認 `VecEnv` 有包 `VecMonitor`（Bug 5 已修）。
@@ -387,6 +394,8 @@ A：1) 確認跑到足夠 steps（`BestModelCallback` 需要至少 3 局結束�
 **Q：PPO 訓練 reward 一直往下掉？**
 A：先檢查 IL 熱啟動的 `loaded/total` 是否相等（< 80% 會警告）。從隨機策略開始，
 這個任務會退化成「一直 hold」的壞策略。
+注意：即使熱啟動成功，**如果 IL 本身就不會玩（例如只活 30 顆），PPO 也很難救回來** ——
+先用 DAgger 把 IL 修到能穩定存活，再進 PPO。
 
 **Q：難度保真度裡 APM 誤差 90% 是正常的嗎？**
 A：是。`target_apm` 是**上限**不是目標；要讓實際 APM 追上，需要先完成 PPO 訓練。

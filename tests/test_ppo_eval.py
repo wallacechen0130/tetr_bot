@@ -140,6 +140,28 @@ def test_sync_drive_keeps_newer_file(tmp_path):
     assert should_copy(src, dst) == (False, "target-newer")
     assert should_copy(src, dst, overwrite=True) == (True, "overwrite")
 
+    os.utime(dst, (now, now))
     os.utime(src, (now, now))
+    assert should_copy(src, dst) == (False, "same")
+
+    os.utime(src, (now + 5, now + 5))
     assert should_copy(src, dst)[0] is True
     assert should_copy(src, dst.parent / "missing.npz") == (True, "new")
+
+
+def test_sync_drive_copies_same_size_but_newer_file(tmp_path):
+    """模型 checkpoint 換了權重但檔案大小不變時，仍然必須同步。"""
+
+    import os
+    import time
+
+    from scripts.sync_drive import should_copy
+
+    src = tmp_path / "src_best.pt"
+    dst = tmp_path / "dst_best.pt"
+    src.write_bytes(b"NEWW")  # 同大小、不同內容
+    dst.write_bytes(b"OLD!")
+    now = time.time()
+    os.utime(dst, (now - 3600, now - 3600))
+    os.utime(src, (now, now))
+    assert should_copy(src, dst) == (True, "source-newer")

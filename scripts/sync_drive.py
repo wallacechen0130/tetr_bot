@@ -42,9 +42,10 @@ def is_excluded(path: Path) -> bool:
 def should_copy(src: Path, dst: Path, *, overwrite: bool = False) -> tuple[bool, str]:
     """決定是否要複製這個檔案，回傳 (是否複製, 原因)。
 
-    除了大小不同就複製之外，這裡也用**修改時間**判斷新舊：
-    目標檔比來源新時不覆蓋，避免 ``--direction from_drive`` 用較舊的
-    Drive 內容蓋掉本機剛更新過的檔案。
+    以**修改時間**判斷新舊（``shutil.copy2`` 會保留 mtime，所以同樣的檔案
+    時間會相同）。**不能只看檔案大小**：神經網路 checkpoint 的架構相同時，
+    檔案大小會一模一樣（本專案實測 IL ``best.pt`` 新舊都是 6.13 MB），
+    只比大小會把新權重誤判成「已同步」而跳過。
     """
 
     if not dst.exists():
@@ -53,9 +54,10 @@ def should_copy(src: Path, dst: Path, *, overwrite: bool = False) -> tuple[bool,
         return True, "overwrite"
     src_stat = src.stat()
     dst_stat = dst.stat()
-    if dst_stat.st_size == src_stat.st_size:
-        return False, "same-size"
-    if dst_stat.st_mtime > src_stat.st_mtime + 1.0:
+    mtime_delta = dst_stat.st_mtime - src_stat.st_mtime
+    if abs(mtime_delta) <= 2.0:
+        return False, "same"
+    if mtime_delta > 0:
         return False, "target-newer"
     return True, "source-newer"
 
