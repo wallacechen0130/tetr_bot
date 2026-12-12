@@ -46,7 +46,8 @@ def _report_device(requested: str) -> str:
     print(f"[train_ppo] device={requested}（CUDA 可用：{cuda}，{name}）")
     if requested in ("auto", "cuda") and not cuda:
         print("[train_ppo] ⚠️ 沒有 CUDA，退回 CPU 訓練（慢很多）；"
-              "RTX 5050 請裝 CUDA 版 torch：pip install torch --index-url https://download.pytorch.org/whl/cu126")
+              "RTX 50 系列請裝 CUDA 12.8+ 版 torch："
+              "pip install torch --index-url https://download.pytorch.org/whl/cu128")
     return requested
 
 
@@ -80,6 +81,22 @@ def run_selfplay(
         args.timesteps or config.get("train", {}).get("total_timesteps", 1_000_000)
     )
     il_weights = None if args.no_warm_start else args.il_weights
+
+    # 分段式獎勵課程：第一階段用 scaffold（時間壓力＋放置獎勵＋重罰死亡），
+    # 挑戰賽平均消行達標後自動切回原版手感獎勵。
+    cur_cfg = config.get("curriculum", {}) or {}
+    scaffold_reward = cur_cfg.get("scaffold_reward")
+    target_reward = str(cur_cfg.get("target_reward", "configs/reward_original.yaml"))
+    switch_min_lines = float(cur_cfg.get("switch_min_lines", 1.0))
+    reward_phase = "original"
+    if bool(cur_cfg.get("enabled", False)) and scaffold_reward:
+        trainer.env_kwargs["reward_config"] = load_yaml(str(scaffold_reward))
+        reward_phase = "scaffold"
+        print(
+            f"[curriculum] 第一階段 scaffold 獎勵：{scaffold_reward}"
+            f"（挑戰賽平均消行 >= {switch_min_lines} 後切回 {target_reward}）",
+            flush=True,
+        )
 
     league = League.load(pool_dir)
     if not league.entries:
@@ -134,10 +151,20 @@ def run_selfplay(
             max_frames=eval_max_frames,
             human=True,
         )
+        chunk_phase = reward_phase
+        if reward_phase == "scaffold" and summary["mean_challenger_lines"] >= switch_min_lines:
+            trainer.env_kwargs["reward_config"] = load_yaml(target_reward)
+            reward_phase = "original"
+            print(
+                f"[curriculum] 挑戰賽平均消行 {summary['mean_challenger_lines']:.2f} "
+                f">= {switch_min_lines} → 從下一輪起切回原版獎勵（{target_reward}）",
+                flush=True,
+            )
         record = {
             "iteration": iteration,
             "trained_timesteps": trained,
             "challenger": str(challenger_path),
+            "reward_phase": chunk_phase,
             "opponent_pool": pool_specs,
             **{k: summary[k] for k in (
                 "champion", "wins", "losses", "draws", "win_rate", "promoted",

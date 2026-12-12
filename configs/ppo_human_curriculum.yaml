@@ -1,0 +1,58 @@
+# 分段式（curriculum）PPO：先 scaffold 獎勵教會「放方塊、別拖、別死」，
+# 挑戰賽平均消行 >= curriculum.switch_min_lines 後自動切回原版手感獎勵。
+# 其餘超參與 configs/ppo_human.yaml 完全相同，方便 A/B 對照。
+env:
+  env_id: "TetrisHumanVersus-v0"
+  n_envs: 4
+  vec: "subproc"
+  mode: "versus"
+  opponent_apm: 0.0
+  reward_config: "configs/reward_scaffold.yaml"   # 第一階段；切換後改吃 configs/reward_original.yaml
+
+model:
+  network: "resnet"
+  device: "auto"
+  features_dim: 256
+  hidden_dim: 256
+  net_arch: [256, 256]
+  gamma: 0.997
+  lr: 0.00025
+  n_steps: 512
+  batch_size: 256
+  n_epochs: 4
+  clip_range: 0.2
+  ent_coef: 0.01
+  vf_coef: 0.5
+  gae_lambda: 0.95
+  max_grad_norm: 0.5
+
+train:
+  total_timesteps: 1000000
+  il_warm_start: "checkpoints/il-human/best.pt"
+  seed: 0
+
+# 分段式獎勵課程
+curriculum:
+  enabled: true
+  scaffold_reward: "configs/reward_scaffold.yaml"
+  target_reward: "configs/reward_original.yaml"
+  switch_min_lines: 1.0   # 挑戰賽平均消行 >= 1.0 → 切回原版獎勵
+
+selfplay:
+  enabled: true
+  pool_dir: "checkpoints/selfplay-curriculum"
+  chunk_timesteps: 100000
+  eval_games: 20
+  promote_win_rate: 0.55
+  eval_max_pieces: 300
+  eval_max_frames: 7200
+log_dir: "logs/tensorboard"
+
+checkpoint:
+  dir: "checkpoints/ppo-human-curriculum"
+  save_freq: 100000
+  save_replay_buffer: false
+  save_vecnormalize: false
+
+logging:
+  tensorboard: "logs/tensorboard"

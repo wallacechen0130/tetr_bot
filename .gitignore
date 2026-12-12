@@ -14,6 +14,8 @@ logs/
 runs/
 checkpoints/
 models/
+# 本機設定/除錯用的暫存輸出（安裝日誌、訓練 stdout、進度看板）
+_setup_logs/
 datasets/*/shards/
 datasets/*/data.parquet
 datasets/*/manifest.json

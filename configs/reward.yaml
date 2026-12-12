@@ -34,6 +34,9 @@ height_state: -0.02
 height_threshold: 12.0
 bumpiness_state: -0.05
 
+# ---- 放置速度（預設 0 = 不啟用；scaffold 課程用） ----
+piece_lock_bonus: 0.0
+
 # ---- 課程序列：PPO 前段偏存活、後段偏攻擊 ----
 schedule:
   survival_phase_fraction: 0.2
