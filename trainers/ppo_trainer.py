@@ -230,6 +230,14 @@ class PPOTrainer:
         self.model.learn(total_timesteps=steps, callback=callbacks, progress_bar=False)
         final_path = self.checkpoint_dir / "final.zip"
         self.model.save(final_path)
+        # self-play 每輪都建一個新的 vec env；不關掉的話舊的 SubprocVecEnv
+        # worker 會一直留在背景吃記憶體（10 輪 = 40 個殘留行程）。
+        if self.env is not None:
+            try:
+                self.env.close()
+            except Exception:  # pragma: no cover - 關閉失敗不該讓訓練結果丟失
+                pass
+            self.env = None
         return {
             "model_path": str(final_path),
             "total_timesteps": steps,
