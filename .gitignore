@@ -21,6 +21,10 @@ datasets/*/
 datasets/*.zip
 !datasets/README.md
 
+# 錄影下載（.ttr 檔很大，程式碼 replays/ttr.py 不受影響）
+replays/*/
+replays/*.ttr
+
 # 保留目錄結構
 !checkpoints/.gitkeep
 !models/.gitkeep

@@ -38,6 +38,10 @@ class ILConfig:
     device: str = "auto"
     limit: int | None = None
     show_progress: bool | None = None
+    # 人類低階 IL 用：動作數 9、向量維度 89（預設 80 / 160 為高階落點版）。
+    n_actions: int = 80
+    vector_dim: int | None = None
+    fallback_root: str | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ILConfig:
@@ -61,6 +65,13 @@ class ILConfig:
             hidden_dim=int(model_cfg.get("hidden_dim", cls.hidden_dim)),
             dropout=float(model_cfg.get("dropout", cls.dropout)),
             num_workers=int(data_cfg.get("num_workers", cls.num_workers)),
+            n_actions=int(model_cfg.get("n_actions", cls.n_actions)),
+            vector_dim=(
+                int(data_cfg["vector_dim"]) if data_cfg.get("vector_dim") is not None else None
+            ),
+            fallback_root=(
+                str(data_cfg["fallback_root"]) if data_cfg.get("fallback_root") else None
+            ),
         )
 
 
@@ -80,6 +91,8 @@ class ILTrainer:
             self.config.network,
             hidden_dim=self.config.hidden_dim,
             dropout=self.config.dropout,
+            vector_dim=self.config.vector_dim,
+            n_actions=self.config.n_actions,
         ).to(self.device)
         self.optimizer = torch.optim.AdamW(
             self.model.parameters(),
@@ -90,7 +103,13 @@ class ILTrainer:
 
     # ------------------------------------------------------------------ 資料
     def build_datasets(self) -> tuple[TensorDataset, TensorDataset]:
-        reader = DatasetReader(self.config.data_root, limit=self.config.limit)
+        # 錄影資料集不存在時，退回 heuristic 資料集（若有設定 fallback_root），
+        # 讓 scripts/train_il 在沒有錄影的機器上也能跑。
+        root = self.config.data_root
+        if not Path(root).exists() and self.config.fallback_root:
+            print(f"[IL] 找不到 {root}，退回 {self.config.fallback_root}")
+            root = self.config.fallback_root
+        reader = DatasetReader(root, limit=self.config.limit)
         arrays = reader.arrays()
         train_idx, val_idx = split_indices(
             arrays["action"].shape[0],

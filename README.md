@@ -142,6 +142,8 @@ Heuristic Teacher → Imitation Learning (Board → Action) → PPO Fine-tuning 
 | 10 專案資料夾架構 | [docs/10_project_layout.md](docs/10_project_layout.md) |
 | 11 生產級程式設計 | [docs/11_engineering.md](docs/11_engineering.md) |
 | 13 運作原理詳解（IL / PPO / 難度保真度） | [docs/13_how_it_works.md](docs/13_how_it_works.md) |
+| 14 從 TETR.IO 錄影學人類操作（Replay IL） | [docs/14_replay_il.md](docs/14_replay_il.md) |
+| 15 自我對戰聯盟（Self-Play League） | [docs/15_selfplay.md](docs/15_selfplay.md) |
 | 12 修正記錄與已知限制 | [docs/12_known_issues.md](docs/12_known_issues.md) |
 | 專題成果報告（備審用） | [docs/portfolio/特殊選才_專題成果報告.md](docs/portfolio/特殊選才_專題成果報告.md) |
 
@@ -151,6 +153,58 @@ Heuristic Teacher → Imitation Learning (Board → Action) → PPO Fine-tuning 
 * 本機：`numpy`、`torch`（CPU）、`gymnasium`、`stable-baselines3`、`sb3-contrib`、`PyYAML`、`pandas`、`pyarrow`、`tqdm`、`tensorboard`、`onnx`、`pytest`
 * Colab：`requirements-colab.txt`
 * TETR.IO 接入（Phase 6，選用）：`requirements-tetrio.txt`（opencv-python / mss / pynput）
+
+### 本機 RTX 5050 筆電訓練（human-control-il-ppo 分支）
+
+目標硬體是使用者的本機筆電：**RTX 5050（約 8GB VRAM），Windows +
+CUDA**。不是 Colab、不是伺服器 GPU，訓練腳本不假設 Google Drive。
+
+安裝（Windows PowerShell）：
+
+```powershell
+pip install torch --index-url https://download.pytorch.org/whl/cu126
+pip install -r requirements.txt
+```
+
+訓練腳本會自動偵測 CUDA，有 GPU 就用 GPU，沒 GPU 會警告並退回 CPU
+（`trainers/common.py:resolve_device`，IL 與 PPO 都是 `device="auto"`）。
+模型很小，8GB 完全夠用：
+
+| 訓練 | 設定 | 預估 VRAM |
+|---|---|---|
+| IL（人類，small_cnn，batch 256） | `configs/il_human.yaml` | 約 1–2GB |
+| IL（高階，resnet，batch 256） | `configs/il.yaml` | 約 2–3GB |
+| PPO（人類，resnet 256×256，n_envs 4，batch 256） | `configs/ppo_human.yaml` | 約 2–4GB |
+
+本機實測時間（2026-12-12，這台機器的 CPU，僅供參考）：
+
+* `pytest tests -q` 全套約 80–95 秒
+* IL 人類 smoke（26 筆樣本、1 epoch）約 8 秒
+* PPO 人類 smoke（2048 步、2 env、dummy vec）約 2 分鐘
+* 啟發式自對戰 1 局（max_pieces=500）約 27 秒
+
+5050 上的時間是**估計，未實測**：IL 一個 epoch（數萬筆樣本）約數分鐘、
+PPO 1M 步約 1–2 小時（GPU 主要是加速網路前向/反向傳播，環境模擬
+仍是 CPU；人類環境一步是一幀，步數需求比高階環境多一個量級）。
+若遇 OOM，先把 `batch_size` 從 256 降到 128，再把 `n_envs` 從 4 降到 2
+（`--batch-size 128 --n-envs 2` 即可，不用改設定檔）。
+
+#### PPO self-play 聯盟長訓（Windows PowerShell）
+
+`configs/ppo_human.yaml` 預設啟用 self-play：每訓 100k 步打一次
+20 局挑戰賽，勝率 >= 55% 晉升冠軍、舊冠軍進池子，訓練對手每局
+從池子隨機抽；池子空時以啟發式教師 bootstrap（詳見
+[docs/15_selfplay.md](docs/15_selfplay.md)）。
+
+```powershell
+cd C:\Users\Walla\tetr
+# 長訓 1M 步（約 10 輪挑戰賽；時間為估計，未在 5050 實測）
+.\.venv\Scripts\python.exe -m scripts.train_ppo --config configs/ppo_human.yaml --timesteps 1000000
+# 中斷後續訓（池子沿用 checkpoints\selfplay\pool.json，timesteps 是再訓的步數）
+.\.venv\Scripts\python.exe -m scripts.train_ppo --config configs/ppo_human.yaml --resume checkpoints\ppo-human\final.zip --timesteps 1000000
+# 看進度：每輪勝率 / ELO / APM
+Get-Content checkpoints\selfplay\selfplay_log.jsonl -Tail 5
+```
 
 ## 已知限制
 

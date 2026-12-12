@@ -21,7 +21,9 @@
 | 12 | [../README.md](../README.md) | 12 | 可執行 MVP 的使用說明 |
 | 13 | [12_known_issues.md](12_known_issues.md) | — | 修正記錄、IL 準確率天花板與已知限制 |
 | 14 | [13_how_it_works.md](13_how_it_works.md) | — | **運作原理詳解**：IL 怎麼學、PPO 怎麼超越教師、七級難度保真度在量什麼 |
-| 15 | [portfolio/特殊選才_專題成果報告.md](portfolio/特殊選才_專題成果報告.md) | — | 備審資料用專題成果報告（同時可作為給 AI 協作者的專案說明） |
+| 15 | [14_replay_il.md](14_replay_il.md) | — | 從 TETR.IO 錄影學人類操作（Replay IL）：榜單抓取、.ttr 格式、重播驗證狀態 |
+| 16 | [15_selfplay.md](15_selfplay.md) | — | 自我對戰聯盟：冠軍/挑戰者、ELO、晉升規則（離線模擬器對戰） |
+| 17 | [portfolio/特殊選才_專題成果報告.md](portfolio/特殊選才_專題成果報告.md) | — | 備審資料用專題成果報告（同時可作為給 AI 協作者的專案說明） |
 
 ## 名詞表
 

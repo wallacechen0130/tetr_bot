@@ -63,6 +63,12 @@ class PPOTrainer:
         self.env_kwargs: dict[str, Any] = {"opponent_apm": float(env_cfg.get("opponent_apm", 0.0))}
         if "mode" in env_cfg:
             self.env_kwargs["mode"] = str(env_cfg["mode"])
+        if env_cfg.get("reward_config"):
+            # 獎勵設定檔路徑（例如 configs/reward_original.yaml），在這裡載入，
+            # 讓 TetrisHumanEnv / TetrisEnv 用同一份設定（人類環境預設就是原版手感）。
+            from envs.config import load_yaml as _load_yaml
+
+            self.env_kwargs["reward_config"] = _load_yaml(str(env_cfg["reward_config"]))
         self.network = str(model_cfg.get("network", "resnet"))
         self.policy_kwargs: dict[str, Any] = {
             "features_extractor_class": TetrisFeaturesExtractor,

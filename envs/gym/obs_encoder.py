@@ -49,12 +49,22 @@ VECTOR_DIM: int = (
     len(PIECE_KINDS) + HOLD_DIM + 1 + QUEUE_ROWS * len(PIECE_KINDS) + COMBO_B2B_DIM + GARBAGE_DIM + STATS_DIM + N_ACTIONS
 )
 
+# 人類低階環境的向量維度：同上，但 action_mask 是 9 維（不是 80 維）
+HUMAN_N_ACTIONS = 9
+HUMAN_VECTOR_DIM: int = VECTOR_DIM - N_ACTIONS + HUMAN_N_ACTIONS  # 89
+
 
 def vector_from_observation(observation: dict[str, np.ndarray]) -> np.ndarray:
     """把非棋盤欄位攤平成固定長度向量（VECTOR_KEYS 順序）。"""
 
     parts = [np.asarray(observation[key], dtype=np.float32).reshape(-1) for key in VECTOR_KEYS]
     return np.concatenate(parts).astype(np.float32)
+
+
+def human_vector_from_observation(observation: dict[str, np.ndarray]) -> np.ndarray:
+    """人類環境版：action_mask 為 9 維，其餘欄位與 vector_from_observation 相同。"""
+
+    return vector_from_observation(observation)
 
 
 class ObservationEncoder:

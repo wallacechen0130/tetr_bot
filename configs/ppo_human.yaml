@@ -1,0 +1,52 @@
+# 人類低階 PPO + self-play 聯盟設定：TetrisHumanVersus-v0 + 原版手感獎勵。
+# 硬體：本機 RTX 5050 筆電（約 8GB VRAM，Windows + CUDA）為目標；
+# MaskablePPO resnet、n_envs 4、n_steps 512、batch 256 在 8GB 內
+# 很寬鬆（約 2-4GB，估計）。device=auto 自動用 CUDA、無 CUDA 退回
+# CPU 並警告；對手推論固定 CPU，省 VRAM。OOM 時先 batch 256->128，
+# 再 n_envs 4->2（指令列 --batch-size / --n-envs 可覆寫，不用改檔）。
+# 注意：人類環境一步 = 一幀（1/60 秒），一局數千步，總步數要比高階
+# 環境多一個量級才學得動；先 smoke 驗證能跑，再拉到 1M+。
+env:
+  env_id: "TetrisHumanVersus-v0"
+  n_envs: 4
+  vec: "subproc"          # 對手規劃/推論在各 env process 平行跑；失敗自動退 dummy
+  mode: "versus"
+  opponent_apm: 0.0       # self-play 用真對手，不用固定 APM 假想對手
+  reward_config: "configs/reward_original.yaml"  # 死 -10、1行0、2行+1、3行+2、4行+4、combo/B2B/PC/T-Spin
+model:
+  network: "resnet"
+  device: "auto"          # auto = 有 CUDA 用 CUDA（RTX 5050），否則 CPU
+  features_dim: 256
+  hidden_dim: 256
+  net_arch: [256, 256]
+  gamma: 0.997
+  lr: 0.00025
+  n_steps: 512
+  batch_size: 256
+  n_epochs: 4
+  clip_range: 0.2
+  ent_coef: 0.01
+  vf_coef: 0.5
+  gae_lambda: 0.95
+  max_grad_norm: 0.5
+train:
+  total_timesteps: 1000000
+  # IL 熱啟動（heuristic/replay IL 的 encoder 權重）；檔案不存在時
+  # 會印警告並從隨機權重開始，對手仍以啟發式教師 bootstrap。
+  il_warm_start: "checkpoints/il-human/best.pt"
+  seed: 0
+selfplay:
+  enabled: true           # train_ppo 預設走聯盟迴圈；--no-selfplay 可關
+  pool_dir: "checkpoints/selfplay"
+  chunk_timesteps: 100000 # 每訓 100k 步打一次挑戰賽（1M 步 = 10 輪）
+  eval_games: 20          # 挑戰賽局數
+  promote_win_rate: 0.55  # 勝率 >= 55% 晉升為新冠軍
+  eval_max_pieces: 300
+  eval_max_frames: 7200   # 2 分鐘/局上限，逾時以消行/攻擊判定（限制評估時間）
+checkpoint:
+  dir: "checkpoints/ppo-human"
+  save_freq: 100000
+  save_replay_buffer: false
+  save_vecnormalize: false
+logging:
+  tensorboard: "logs/tensorboard"

@@ -12,6 +12,40 @@ from envs.engine.events import StepEvents
 from envs.engine.rules import ClearType
 from envs.engine.simulator import GameSnapshot
 
+#: 「原版手感」獎勵（human-control-il-ppo 分支新增）：盡量貼近遊戲本身的
+#: 計分感覺，少用 shaping，讓 PPO 學到和玩家一樣的動機。
+#: 死亡 -10；消 1 行 0、2 行 +1、3 行 +2、4 行（Tetris）+4；
+#: Combo 每多一級 +0.5；B2B 困難消除額外 +2（固定值，不乘倍率）；
+#: Perfect Clear +4；T-Spin 依消行數給 2/4/6（比同行數難做，給雙倍），
+#: T-Spin mini 全部 0（_TSPIN_KEYS 把 mini 變體都對應到 tspin_mini）。
+#: 其餘 shaping（存活、洞、高度、垃圾行）全部歸零。
+ORIGINAL_REWARD: dict[str, Any] = {
+    "survival_per_step": 0.0,
+    "single": 0.0,
+    "double": 1.0,
+    "triple": 2.0,
+    "tetris": 4.0,
+    "tspin_mini": 0.0,
+    "tspin_single": 2.0,
+    "tspin_double": 4.0,
+    "tspin_triple": 6.0,
+    "combo_bonus_per_level": 0.5,
+    "combo_bonus_cap": 5,
+    "b2b_multiplier": 1.0,
+    "b2b_flat": 2.0,
+    "perfect_clear": 4.0,
+    "top_out": -10.0,
+    "garbage_sent_per_line": 0.0,
+    "garbage_received_per_line": 0.0,
+    "garbage_efficiency": 0.0,
+    "new_hole": 0.0,
+    "hole_state": 0.0,
+    "height_state": 0.0,
+    "height_threshold": 12.0,
+    "bumpiness_state": 0.0,
+    "schedule": {"survival_phase_fraction": 0.0, "survival_multiplier": 1.0, "attack_multiplier_late": 1.0},
+}
+
 DEFAULT_REWARD: dict[str, Any] = {
     "survival_per_step": 0.01,
     "single": 1.0,
@@ -104,6 +138,8 @@ class RewardCalculator:
 
         if clear_value > 0.0 and events.b2b_active:
             components["b2b"] = clear_value * (float(cfg["b2b_multiplier"]) - 1.0)
+            # 原版手感設定：B2B 困難消除固定 +2（不乘倍率）。
+            components["b2b"] += float(cfg.get("b2b_flat", 0.0))
         else:
             components["b2b"] = 0.0
 

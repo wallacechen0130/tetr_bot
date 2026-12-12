@@ -66,7 +66,7 @@ def build_encoder(name: str, *, in_channels: int = 2) -> nn.Module:
 def build_network(
     name: str = "resnet",
     *,
-    vector_dim: int = VECTOR_DIM,
+    vector_dim: int | None = None,
     hidden_dim: int = 256,
     n_actions: int = 80,
     dropout: float = 0.0,
@@ -75,7 +75,7 @@ def build_network(
 
     return TetrisNetwork(
         encoder_name=name,
-        vector_dim=vector_dim,
+        vector_dim=int(vector_dim) if vector_dim is not None else VECTOR_DIM,
         hidden_dim=hidden_dim,
         n_actions=n_actions,
         dropout=dropout,

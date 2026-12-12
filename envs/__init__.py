@@ -13,12 +13,19 @@ from typing import Any
 import gymnasium as gym
 from gymnasium.envs.registration import register
 
+from envs.gym.human_env import TetrisHumanEnv
 from envs.gym.tetris_env import TetrisEnv
 
 ENV_IDS: dict[str, dict[str, Any]] = {
     "TetrisSurvival-v0": {"mode": "survival"},
     "Tetris40L-v0": {"mode": "40l"},
     "TetrisVersus-v0": {"mode": "versus"},
+}
+
+HUMAN_ENV_IDS: dict[str, dict[str, Any]] = {
+    "TetrisHuman-v0": {"mode": "survival"},
+    "TetrisHuman40L-v0": {"mode": "40l"},
+    "TetrisHumanVersus-v0": {"mode": "versus"},
 }
 
 N_ENVS = 4
@@ -30,6 +37,12 @@ def register_envs(force: bool = False) -> None:
     for env_id, kwargs in ENV_IDS.items():
         try:
             register(id=env_id, entry_point="envs.gym.tetris_env:TetrisEnv", kwargs=kwargs)
+        except Exception:  # pragma: no cover - 已註冊時忽略
+            if force:
+                raise
+    for env_id, kwargs in HUMAN_ENV_IDS.items():
+        try:
+            register(id=env_id, entry_point="envs.gym.human_env:TetrisHumanEnv", kwargs=kwargs)
         except Exception:  # pragma: no cover - 已註冊時忽略
             if force:
                 raise
@@ -51,4 +64,4 @@ def make_masked_env(env_id: str = "TetrisSurvival-v0", **kwargs: Any) -> gym.Env
     return make_env(env_id, **kwargs)
 
 
-__all__ = ["TetrisEnv", "ENV_IDS", "N_ENVS", "make_env", "make_masked_env", "register_envs"]
+__all__ = ["TetrisEnv", "TetrisHumanEnv", "ENV_IDS", "HUMAN_ENV_IDS", "N_ENVS", "make_env", "make_masked_env", "register_envs"]

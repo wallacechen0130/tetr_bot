@@ -1,0 +1,36 @@
+# 人類低階 IL 設定：從 TETR.IO 錄影重播資料集學「按鍵」，不是落點。
+# 資料集由 scripts/replay_to_dataset.py 產生（datasets/replay-human-v1）。
+# 網路輸出是 9 個低階動作（left/right/rotate_cw/rotate_ccw/rotate_180/
+# soft_drop/hard_drop/hold/noop），向量維度 89（action_mask 9 維）。
+# 硬體：本機 RTX 5050（8GB VRAM）為目標；batch 256、small_cnn 在 8GB 內
+# 很寬鬆（約 1-2GB）。CUDA 自動偵測，沒有 CUDA 時退回 CPU 並警告。
+data:
+  root: "datasets/replay-human-v1"
+  # 注意：這裡「沒有」fallback。heuristic 資料集（datasets/heuristic-v1）
+  # 的標籤是 80 維高階落點動作，與人類網路的 9 維低階動作頭不相容，
+  # 退回它只會訓出錯誤的模型；所以寧可讓訓練在資料集不存在時直接
+  # 報錯（找不到資料集 / 沒有任何 shard），不要靜默用錯資料。
+  val_fraction: 0.1
+  shuffle_seed: 0
+  batch_size: 256
+  num_workers: 0
+  vector_dim: 89
+model:
+  network: "small_cnn"
+  hidden_dim: 256
+  dropout: 0.0
+  n_actions: 9
+train:
+  epochs: 30
+  lr: 0.0003
+  weight_decay: 0.0001
+  warmup_epochs: 1
+  label_smoothing: 0.02
+  topk_soft_targets: 3
+  topk_temperature: 0.5
+  topk_kl_weight: 0.3
+  grad_clip: 1.0
+  scheduler: "cosine"
+  save_top_k: 3
+checkpoint:
+  dir: "checkpoints/il-human"
