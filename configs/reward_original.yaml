@@ -31,3 +31,10 @@ schedule:
   survival_phase_fraction: 0.0
   survival_multiplier: 1.0
   attack_multiplier_late: 1.0
+
+# ---- 每顆方塊的計時激勵（scaffold 用；0 = 不啟用）----
+survival_start: 0.0
+survival_decay_per_frame: 0.0
+survival_floor: 0.0
+speed_bonus_max: 0.0
+speed_bonus_frames: 60.0

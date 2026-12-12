@@ -44,6 +44,11 @@ ORIGINAL_REWARD: dict[str, Any] = {
     "height_threshold": 12.0,
     "bumpiness_state": 0.0,
     "piece_lock_bonus": 0.0,
+    "survival_start": 0.0,
+    "survival_decay_per_frame": 0.0,
+    "survival_floor": 0.0,
+    "speed_bonus_max": 0.0,
+    "speed_bonus_frames": 60.0,
     "schedule": {"survival_phase_fraction": 0.0, "survival_multiplier": 1.0, "attack_multiplier_late": 1.0},
 }
 
@@ -71,6 +76,11 @@ DEFAULT_REWARD: dict[str, Any] = {
     "height_threshold": 12.0,
     "bumpiness_state": -0.05,
     "piece_lock_bonus": 0.0,
+    "survival_start": 0.01,
+    "survival_decay_per_frame": 0.0,
+    "survival_floor": 0.01,
+    "speed_bonus_max": 0.0,
+    "speed_bonus_frames": 60.0,
     "schedule": {
         "survival_phase_fraction": 0.2,
         "survival_multiplier": 1.5,
@@ -113,6 +123,7 @@ class RewardCalculator:
         self.progress = float(np.clip(progress, 0.0, 1.0))
 
     progress: float = 0.0
+    _piece_age: int = 0  # 目前這顆方塊已經過幾幀（spawn → lock 的計時）
 
     # ------------------------------------------------------------------ 主計算
     def compute(
@@ -129,11 +140,26 @@ class RewardCalculator:
         attack_scale = 1.0 if in_survival_phase else float(schedule.get("attack_multiplier_late", 1.5))
 
         components: dict[str, float] = {}
-        components["survival"] = float(cfg["survival_per_step"]) * survival_scale
-        # 每鎖定（放下）一個方塊的固定獎勵：搭配負的 survival_per_step 形成
-        # 「越慢放越虧」的時間壓力。預設 0（不影響原版手感與舊設定）。
+        # 每顆方塊的計時：spawn → lock 花了幾幀。
+        # survival 從 survival_start 隨方塊年齡線性下降到 survival_floor，
+        # 放得越快分數越高（speed_bonus），拖著不放會一路被扣。
         pieces_before = int(getattr(before, "pieces_placed", 0))
         pieces_after = int(getattr(after, "pieces_placed", 0))
+        if pieces_after < pieces_before:  # 新的一局
+            self._piece_age = 0
+        self._piece_age += 1
+        start = float(cfg.get("survival_start", cfg["survival_per_step"]))
+        decay = float(cfg.get("survival_decay_per_frame", 0.0))
+        floor = float(cfg.get("survival_floor", cfg["survival_per_step"]))
+        components["survival"] = max(floor, start - decay * self._piece_age) * survival_scale
+        if pieces_after > pieces_before:
+            fast_frames = max(1.0, float(cfg.get("speed_bonus_frames", 60.0)))
+            components["speed_bonus"] = float(cfg.get("speed_bonus_max", 0.0)) * max(
+                0.0, 1.0 - self._piece_age / fast_frames
+            )
+            self._piece_age = 0
+        else:
+            components["speed_bonus"] = 0.0
         components["piece_lock"] = float(cfg.get("piece_lock_bonus", 0.0)) * max(0, pieces_after - pieces_before)
 
         clear_value = 0.0

@@ -42,3 +42,10 @@ schedule:
   survival_phase_fraction: 0.2
   survival_multiplier: 1.5
   attack_multiplier_late: 1.5
+
+# ---- 每顆方塊的計時激勵（0 = 不啟用，維持固定 survival_per_step）----
+survival_start: 0.01
+survival_decay_per_frame: 0.0
+survival_floor: 0.01
+speed_bonus_max: 0.0
+speed_bonus_frames: 60.0

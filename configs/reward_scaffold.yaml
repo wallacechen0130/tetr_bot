@@ -1,15 +1,21 @@
-# 第一階段 scaffold 獎勵：先教「放方塊、活得久、然後消行」。
-# 用途：configs/ppo_human_curriculum.yaml 的 curriculum.scaffold_reward。
-# 搭配說明：
-#   - piece_lock_bonus 為正 → 每鎖定一個方塊加分（鼓勵真的把方塊放下來）
-#   - survival_per_step 為正 → 活得久有回報（**不要**用負值：死亡固定 -20，
-#     每幀又扣分時，「越快死越省」會讓策略學會擺爛自殺，實測 1M 步後
-#     deterministic 100% 輸出 noop）
-#   - 消行 1/2/3/4 行給 +1/+3/+6/+12（超級線性，越大越值得等）
-#   - top_out -20 → 死掉重扣
-# 等挑戰賽平均消行 >= 1 之後，會自動切回 configs/reward_original.yaml。
-survival_per_step: 0.01
-piece_lock_bonus: 0.4
+# 第一階段 scaffold 獎勵 v2：用「每顆方塊的計時」決定獎勵，不再用固定存活分。
+#
+# 為什麼這樣設計（血淚）：
+#   - survival_per_step 固定負值 → 越早死越省，策略學會自殺（100% noop）
+#   - survival_per_step 固定正值 → 放越慢賺越多，策略學會只按右邊讓重力慢慢掉
+#   - 所以改成「方塊年齡」計時：剛出來時每幀 +，越拖越少、最後變負；
+#     放下時依花費幀數給 speed_bonus（越快越多），拖著不放一定虧。
+#
+# 實測（每次 compute 一幀）：
+#   10 幀放完：survival ≈ +0.09、speed_bonus ≈ +0.47 → 每顆 +0.56
+#   30 幀放完：survival ≈ -0.03、speed_bonus ≈ +0.20 → 每顆 +0.17
+#   60 幀放完：survival ≈ -1.3、speed_bonus = 0     → 每顆 -1.3
+survival_start: 0.02            # 方塊剛出現時每幀 +0.02
+survival_decay_per_frame: 0.0008  # 每多一幀少 0.0008
+survival_floor: -0.02           # 最低 -0.02/幀（拖到 60 幀以後就固定在這裡）
+speed_bonus_max: 0.6            # 瞬間放下最多 +0.6
+speed_bonus_frames: 45          # 45 幀內線性遞減到 0
+piece_lock_bonus: 0.0           # 由 speed_bonus 取代
 
 single: 1.0
 double: 3.0
