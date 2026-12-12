@@ -30,7 +30,7 @@ from envs.engine.events import StepEvents
 from envs.engine.garbage import GarbageManager
 from envs.engine.piece import Piece, spawn_origin
 from envs.engine.rng import ParkMillerRNG, make_bag
-from envs.engine.rules import Ruleset, classify_clear, load_ruleset
+from envs.engine.rules import Ruleset, classify_clear
 from envs.engine.simulator import GameConfig, GameSnapshot
 from envs.engine.srs import hard_drop_row, try_rotate, tspin_corners
 
@@ -164,7 +164,7 @@ class HumanConfig:
     garbage_hole_from_x: bool = False  # 實驗：用 IGE x 當洞欄位（未證實）
 
     @classmethod
-    def from_game_config(cls, cfg: GameConfig) -> "HumanConfig":
+    def from_game_config(cls, cfg: GameConfig) -> HumanConfig:
         return cls(
             rules=cfg.rules,
             mode=cfg.mode,
@@ -233,6 +233,10 @@ class HumanSimulator:
         self._lock_timer = self.config.lock_delay_seconds
         self._lock_resets = 0
         self._rot_resets = 0
+        # 一顆方塊只要「貼過地」就開始跑鎖定計時；之後被旋轉踢離地面
+        # 也不再重置或暫停，否則一直按旋轉就能無限拖延（TETR.IO 的
+        # lock delay 是貼地起算、reset 次數有限，不會被離地重置）。
+        self._lock_grounded = False
         self._piece_max_row = 0
         self._fall_acc = 0.0
         # DAS 狀態是「按鍵」的狀態、不是方塊的：跨方塊生成/hold 都保留，
@@ -319,6 +323,7 @@ class HumanSimulator:
         self._lock_timer = self.config.lock_delay_seconds
         self._lock_resets = 0
         self._rot_resets = 0
+        self._lock_grounded = False
         self._piece_max_row = row
         # 出生 y 小數部分 .04：差 0.04 格掉第一格。
         self._fall_acc = 0.96 if self.config.tetrio_spawn else 0.0
@@ -449,6 +454,7 @@ class HumanSimulator:
         self._lock_timer = self.config.lock_delay_seconds
         self._lock_resets = 0
         self._rot_resets = 0
+        self._lock_grounded = False
         self._piece_max_row = row
         self._fall_acc = 0.96 if self.config.tetrio_spawn else 0.0
         self._apply_dcd()
@@ -902,7 +908,7 @@ class HumanSimulator:
             self._garbage_col_changed = True
         applied = 0
         while applied < self.config.garbage_cap and self._garbage_queue:
-            ready, amount = self._garbage_queue[0][0], self._garbage_queue[0][1]
+            ready = self._garbage_queue[0][0]
             if ready > self.frames - 1:
                 break
             self._garbage_queue[0][1] -= 1
@@ -1147,27 +1153,30 @@ class HumanSimulator:
             self._last_action_rotate = False
             self._note_piece_row()
         # --- 鎖定延遲 ---
-        if (
-            self.config.tetrio_spawn
-            and self._grounded()
-            and self._should_force_lock()
-        ):
-            if self.config.safelock:
-                self._safelock_timer = 7
-            lock_events.append(self._lock_piece())
-        elif self._grounded():
-            self._lock_timer -= delta / FPS
-            # Triangle locking > lockTime（嚴格大於）：剛好滿 30 幀
-            # 還不鎖，下一幀才鎖。錄影模式用 <0，非錄影維持 <=0。
-            expired = (
-                self._lock_timer < -1e-9
-                if self.config.tetrio_spawn
-                else self._lock_timer <= 0
-            )
-            if expired:
+        # 貼地一次就啟動計時；之後被旋轉 kick 頂離地面也不重置、不暫停，
+        # 只有「成功移動/旋轉且在地面、且 reset 次數還沒用完」才算一次
+        # reset（見 _reset_lock）。reset 用完 → 貼地即鎖，跟轉不轉無關。
+        grounded = self._grounded()
+        if grounded:
+            self._lock_grounded = True
+        if self._lock_grounded:
+            if grounded and self._should_force_lock():
                 if self.config.safelock:
                     self._safelock_timer = 7
                 lock_events.append(self._lock_piece())
+            else:
+                self._lock_timer -= delta / FPS
+                # Triangle locking > lockTime（嚴格大於）：剛好滿 30 幀
+                # 還不鎖，下一幀才鎖。錄影模式用 <0，非錄影維持 <=0。
+                expired = (
+                    self._lock_timer < -1e-9
+                    if self.config.tetrio_spawn
+                    else self._lock_timer <= 0
+                )
+                if grounded and expired:
+                    if self.config.safelock:
+                        self._safelock_timer = 7
+                    lock_events.append(self._lock_piece())
         else:
             self._lock_timer = self.config.lock_delay_seconds
 
