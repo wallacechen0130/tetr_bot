@@ -1,13 +1,15 @@
-# 第一階段 scaffold 獎勵：先教「放方塊、別拖、別死」，消行才開始有價值。
+# 第一階段 scaffold 獎勵：先教「放方塊、活得久、然後消行」。
 # 用途：configs/ppo_human_curriculum.yaml 的 curriculum.scaffold_reward。
 # 搭配說明：
-#   - survival_per_step 為負 → 每多活一幀就扣分，拖著不放（策略擺爛）會虧
-#   - piece_lock_bonus 為正 → 每鎖定一個方塊加分，放得越快淨收益越高
+#   - piece_lock_bonus 為正 → 每鎖定一個方塊加分（鼓勵真的把方塊放下來）
+#   - survival_per_step 為正 → 活得久有回報（**不要**用負值：死亡固定 -20，
+#     每幀又扣分時，「越快死越省」會讓策略學會擺爛自殺，實測 1M 步後
+#     deterministic 100% 輸出 noop）
 #   - 消行 1/2/3/4 行給 +1/+3/+6/+12（超級線性，越大越值得等）
-#   - top_out -20 → 死掉重扣，避免「亂丟換分」的策略
+#   - top_out -20 → 死掉重扣
 # 等挑戰賽平均消行 >= 1 之後，會自動切回 configs/reward_original.yaml。
-survival_per_step: -0.01
-piece_lock_bonus: 0.25
+survival_per_step: 0.01
+piece_lock_bonus: 0.4
 
 single: 1.0
 double: 3.0
