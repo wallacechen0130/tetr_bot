@@ -162,9 +162,22 @@ CUDA**。不是 Colab、不是伺服器 GPU，訓練腳本不假設 Google Drive
 安裝（Windows PowerShell）：
 
 ```powershell
-pip install torch --index-url https://download.pytorch.org/whl/cu126
+# RTX 50 系列是 Blackwell（compute capability 12.0 / sm_120），必須用
+# CUDA 12.8 以上的 wheel。cu126（含更早）沒有 sm_120 kernel：先讓你
+# is_available()=True，第一次真的運算才噴
+# "CUDA error: no kernel image is available for execution on the device"。
+pip install torch --index-url https://download.pytorch.org/whl/cu128
 pip install -r requirements.txt
 ```
+
+裝完**要真的跑一次運算**才算驗證通過（只看 `cuda.is_available()` 會漏掉上面那個坑）：
+
+```powershell
+python -c "import torch; print(torch.__version__, torch.cuda.get_device_capability(0)); a=torch.randn(512,512,device='cuda'); print(float((a@a).sum()))"
+```
+
+預期看到 `2.9.1+cu128 (12, 0)` 和一個數字（若印出 CUDA error，代表 wheel 的
+`torch.cuda.get_arch_list()` 沒有 `sm_120`，換 cu128 以上重裝）。
 
 訓練腳本會自動偵測 CUDA，有 GPU 就用 GPU，沒 GPU 會警告並退回 CPU
 （`trainers/common.py:resolve_device`，IL 與 PPO 都是 `device="auto"`）。
