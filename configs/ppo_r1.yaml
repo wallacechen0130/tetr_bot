@@ -1,0 +1,42 @@
+# 80 維落點空間的「溫和」PPO：目的不是衝分，而是**不要把 IL 策略打爛**。
+#
+# 昨晚的教訓（configs/ppo.yaml，400k）：
+#   ep_len 15 → 7、entropy_loss -3.66 → 0.008、value_loss 911 → 0.006
+#   → 策略塌成「7 顆就自殺」的單一動作
+# 原因：(1) lr 2.5e-4 對這種小網路太大 (2) shaping 罰分讓早死變最優
+#       (3) 沒有把新策略錨在 IL 上
+# 這份設定：lr 3e-5、n_epochs 2、clip 0.1、ent_coef 0.001，
+# 搭配 configs/reward_gentle.yaml（存活 +0.02/幀、shaping 縮小）。
+env:
+  env_id: TetrisSurvival-v0
+  n_envs: 8
+  vec: subproc
+  mode: survival
+  opponent_apm: 60.0
+  reward_config: configs/reward_gentle.yaml
+
+model:
+  network: resnet
+  net_arch: [256, 256]
+  gamma: 0.997
+  learning_rate: 3.0e-5
+  n_steps: 512
+  batch_size: 512
+  n_epochs: 2
+  clip_range: 0.1
+  ent_coef: 0.001
+  vf_coef: 0.5
+  gae_lambda: 0.95
+  max_grad_norm: 0.5
+
+train:
+  total_timesteps: 400000
+  seed: 12345
+  il_warm_start: checkpoints/il-dagger80-r1/best.pt
+
+checkpoint:
+  dir: checkpoints/ppo-r1
+  save_freq: 50000
+
+logging:
+  tensorboard: logs/tensorboard

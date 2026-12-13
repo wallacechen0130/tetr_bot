@@ -1,0 +1,33 @@
+# 80 維落點 IL 的「銳化」版：目的是讓取樣（sampling）行為接近 argmax。
+#
+# 為什麼要這份：原本 configs/il.yaml 訓練出來的策略 entropy 2.38（均勻上界
+# 4.38）、max softmax 只有 0.33。argmax 玩得動（51 顆 / 6.3 行），但 PPO
+# 是「取樣」動作 → 每 3 步就有 2 步挑到非最佳落點 → 一局只活 15 顆，
+# 於是 PPO 從一個實際很爛的起點開始學，最後塌成「早點死」。
+#
+# 銳化手法：關掉 label smoothing 與 top-k soft target（只學 one-hot 標籤），
+# 並多訓幾輪讓 logits 拉開。
+data:
+  root: datasets/heuristic-v1
+  val_fraction: 0.1
+  batch_size: 256
+  num_workers: 0
+model:
+  network: resnet
+  board_channels: 2
+  hidden_dim: 256
+  dropout: 0.0
+train:
+  epochs: 30
+  lr: 3.0e-4
+  weight_decay: 1.0e-5
+  label_smoothing: 0.0
+  early_stopping_patience: 6
+  topk_soft_targets: 1
+  topk_weight: 0.0
+  topk_temperature: 0.5
+  temperature: 0.25   # logits 除以 0.4 → 更銳利（原本 2.38 entropy → 目標 <1.2）
+  grad_clip: 1.0
+checkpoint:
+  dir: checkpoints/il-sharp
+  save_best_only: true

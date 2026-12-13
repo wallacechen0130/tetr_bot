@@ -1,0 +1,49 @@
+# 80 維落點空間的「溫和」獎勵：以存活為主、shaping 大幅縮小。
+#
+# 為什麼要這份：原本 reward.yaml 的 hole_state=-0.05、height_state=-0.02、
+# bumpiness_state=-0.05 是「每一步」扣分，累積起來比 -20 的死亡還痛，
+# 於是 PPO 找到「早點死」的最優解（ep_len 15 → 7、entropy → 0）。
+# 這裡把每步罰分壓到 1/5 以下，並把存活提高到 +0.02/幀：
+#   正常 50 顆（約 2000 幀）→ +40（存活）- 20（死亡）+ 消行分
+#   只放 7 顆就死（約 300 幀）→ +6 - 20 = -14
+# 存活越久越划算，早死一定虧。
+survival_per_step: 0.02
+survival_start: 0.02
+survival_decay_per_frame: 0.0
+survival_floor: 0.02
+speed_bonus_max: 0.0
+speed_bonus_frames: 60.0
+piece_lock_bonus: 0.0
+
+single: 1.0
+double: 3.0
+triple: 6.0
+tetris: 12.0
+
+tspin_mini: 2.0
+tspin_single: 4.0
+tspin_double: 8.0
+tspin_triple: 12.0
+
+combo_bonus_per_level: 0.5
+combo_bonus_cap: 5
+b2b_multiplier: 1.5
+b2b_flat: 0.0
+perfect_clear: 20.0
+
+top_out: -20.0
+
+garbage_sent_per_line: 0.2
+garbage_received_per_line: -0.1
+garbage_efficiency: 0.0
+
+new_hole: -0.1
+hole_state: -0.01
+height_state: -0.005
+height_threshold: 14.0
+bumpiness_state: -0.01
+
+schedule:
+  survival_phase_fraction: 0.0
+  survival_multiplier: 1.0
+  attack_multiplier_late: 1.0

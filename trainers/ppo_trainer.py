@@ -75,6 +75,11 @@ class PPOTrainer:
             "features_extractor_kwargs": {"features_dim": 256, "network": self.network},
             "net_arch": list(model_cfg.get("net_arch", [256, 256])),
         }
+        activation = str(model_cfg.get("activation_fn", "")).lower()
+        if activation in ("relu", "tanh"):
+            import torch.nn as nn
+
+            self.policy_kwargs["activation_fn"] = nn.ReLU if activation == "relu" else nn.Tanh
         self.hyperparams: dict[str, Any] = {
             "gamma": float(model_cfg.get("gamma", 0.997)),
             "learning_rate": float(model_cfg.get("learning_rate", 2.5e-4)),
@@ -136,9 +141,17 @@ class PPOTrainer:
     def build_model(self, *, tensorboard_log: str | None = None) -> Any:
         from sb3_contrib import MaskablePPO
 
+        model_cfg = self.config.get("model", {}) or {}
+        policy: Any = "MultiInputPolicy"
+        if str(model_cfg.get("policy_class", "")).lower() == "temperature":
+            from policies.temperature_policy import TemperatureMaskablePolicy
+
+            temp_cfg = model_cfg.get("temperature", {}) or {}
+            policy = TemperatureMaskablePolicy
+            policy.temperature = float(temp_cfg.get("start", 1.0))
         env = self.env if self.env is not None else self.build_vec_env()
         self.model = MaskablePPO(
-            "MultiInputPolicy",
+            policy,
             env,
             policy_kwargs=self.policy_kwargs,
             seed=self.seed,
@@ -174,13 +187,18 @@ class PPOTrainer:
                 "              請確認 IL 與 PPO 的網路名稱一致："
                 "configs/ppo.yaml 的 model.network 必須等於 IL 訓練時的 --network。"
             )
-        else:
-            config = payload.get("extra", {}).get("config", {}) if isinstance(payload, dict) else {}
-            if isinstance(config, dict) and config.get("limit") is not None:
-                print(
-                    f"[PPOTrainer] ⚠️ 來源 IL 模型是 limit={config['limit']} 的小樣本模型"
-                    f"（top1={payload.get('metrics', {}).get('top1')}），建議先完成全量 IL 訓練。"
-                )
+        # 只載 encoder 是不夠的：SB3 的 action_net / value_net / mlp_extractor
+        # 仍是隨機初始化 → rollout 取樣等於亂玩（ep_len 只有 15 顆）。
+        # 這裡把 IL 的 policy/value head 也搬到 SB3 的對應模組。
+        head_report = self._transfer_heads(state)
+        if head_report:
+            print(f"[PPOTrainer] IL head 轉移：{head_report} 個模組")
+        config = payload.get("extra", {}).get("config", {}) if isinstance(payload, dict) else {}
+        if isinstance(config, dict) and config.get("limit") is not None:
+            print(
+                f"[PPOTrainer] ⚠️ 來源 IL 模型是 limit={config['limit']} 的小樣本模型"
+                f"（top1={payload.get('metrics', {}).get('top1')}），建議先完成全量 IL 訓練。"
+            )
         return self.transfer
 
     # ------------------------------------------------------------------ 訓練
@@ -227,6 +245,25 @@ class PPOTrainer:
             if wandb_callback is not None:
                 callbacks.append(wandb_callback)
 
+        temp_cfg = (self.config.get("model", {}) or {}).get("temperature") or {}
+        if temp_cfg:
+            from policies.temperature_policy import TemperatureScheduleCallback
+
+            callbacks.append(
+                TemperatureScheduleCallback(
+                    start=float(temp_cfg.get("start", 0.3)),
+                    end=float(temp_cfg.get("end", 1.0)),
+                    total_timesteps=int(steps),
+                    hold_fraction=float(temp_cfg.get("hold_fraction", 0.2)),
+                    verbose=1,
+                )
+            )
+            print(
+                f"[PPOTrainer] 取樣溫度排程 tau {temp_cfg.get('start', 0.3)} -> "
+                f"{temp_cfg.get('end', 1.0)}（{steps} 步）",
+                flush=True,
+            )
+
         self.model.learn(total_timesteps=steps, callback=callbacks, progress_bar=False)
         final_path = self.checkpoint_dir / "final.zip"
         self.model.save(final_path)
@@ -245,6 +282,48 @@ class PPOTrainer:
             "transfer": self.transfer.to_dict(),
         }
 
+    # ------------------------------------------------------------------ 權重轉移
+    def _transfer_heads(self, state: dict[str, Any]) -> int:
+        """把 IL 的 policy/value head 搬進 SB3 的對應模組（回傳成功數）。
+
+        IL 的 checkpoint 結構（policies/factory.py）：
+            head.policy.0 / head.policy.2 → Linear(256,256) / Linear(80,256)
+            head.value.0  / head.value.2  → Linear(256,256) / Linear(1,256)
+        SB3（MaskableActorCriticPolicy, net_arch=[256,256]）：
+            mlp_extractor.policy_net[0] / action_net
+            mlp_extractor.value_net[0]  / value_net
+        """
+
+        import torch
+
+        policy = self.model.policy  # type: ignore[union-attr]
+        modules: list[tuple[Any, str, str]] = []
+        if hasattr(policy, "action_net"):
+            modules.append((policy.action_net, "head.policy.2.weight", "head.policy.2.bias"))
+            modules.append((policy.value_net, "head.value.2.weight", "head.value.2.bias"))
+        extractor = getattr(policy, "mlp_extractor", None)
+        if extractor is not None:
+            pnet = getattr(extractor, "policy_net", None)
+            vnet = getattr(extractor, "value_net", None)
+            if pnet is not None and len(pnet) > 0:
+                modules.append((pnet[0], "head.policy.0.weight", "head.policy.0.bias"))
+            if vnet is not None and len(vnet) > 0:
+                modules.append((vnet[0], "head.value.0.weight", "head.value.0.bias"))
+
+        loaded = 0
+        for module, weight_key, bias_key in modules:
+            weight = state.get(weight_key)
+            bias = state.get(bias_key)
+            if weight is None or bias is None:
+                continue
+            if tuple(module.weight.shape) != tuple(weight.shape):
+                continue
+            with torch.no_grad():
+                module.weight.copy_(weight)
+                if module.bias is not None:
+                    module.bias.copy_(bias)
+            loaded += 1
+        return loaded
     # ------------------------------------------------------------------ 評估
     def evaluate(
         self,
