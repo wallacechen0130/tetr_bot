@@ -11,10 +11,10 @@ from envs.engine.board import Board
 
 @dataclass(slots=True)
 class GarbageConfig:
-    rows_per_batch: int = 1
+    rows_per_batch: int = 8
     delay_pieces: int = 0
     cheese_ratio: float = 0.0
-    hole_pattern: str = "random"
+    hole_pattern: str = "same_hole"
     max_pending: int = 20
 
 

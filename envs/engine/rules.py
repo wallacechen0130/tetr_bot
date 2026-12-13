@@ -169,10 +169,10 @@ def ruleset_from_dict(data: dict[str, Any]) -> Ruleset:
         block_out=bool(topout.get("block_out", True)),
         lock_out=bool(topout.get("lock_out", False)),
         garbage=GarbageConfig(
-            rows_per_batch=int(garbage.get("rows_per_batch", 1)),
+            rows_per_batch=int(garbage.get("rows_per_batch", 8)),
             delay_pieces=int(garbage.get("delay_pieces", 0)),
             cheese_ratio=float(garbage.get("cheese_ratio", 0.0)),
-            hole_pattern=str(garbage.get("hole_pattern", "random")),
+            hole_pattern=str(garbage.get("hole_pattern", "same_hole")),
             max_pending=int(garbage.get("max_pending", 20)),
         ),
     )

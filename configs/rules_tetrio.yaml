@@ -43,10 +43,10 @@ attack:
   combo_table: [0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5]
 
 garbage:
-  rows_per_batch: 1
+  rows_per_batch: 8        # 一批最多 8 行（TETR.IO 一次送整塊）
   delay_pieces: 0          # 收到垃圾後延遲幾顆方塊才落下
   cheese_ratio: 0.0
-  hole_pattern: random     # random | same_hole
+  hole_pattern: same_hole  # 同一批垃圾共用同一個洞（TETR.IO 語意）
   max_pending: 20
 
 topout:
