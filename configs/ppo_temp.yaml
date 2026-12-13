@@ -28,14 +28,15 @@ model:
     hold_fraction: 0.2
   net_arch: [256]
   activation_fn: relu
+  share_features_extractor: false   # critic 的大梯度不要帶歪 policy encoder
   gamma: 0.997
-  learning_rate: 5.0e-5
+  learning_rate: 1.0e-5        # τ=0.15 會把 logits 放大 ~6.7x，等效學習率要按比例縮小
   n_steps: 512
   batch_size: 512
   n_epochs: 2
-  clip_range: 0.1
+  clip_range: 0.05
   ent_coef: 0.001
-  vf_coef: 0.5
+  vf_coef: 0.2
   gae_lambda: 0.95
   max_grad_norm: 0.5
 

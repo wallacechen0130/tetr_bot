@@ -80,6 +80,12 @@ class PPOTrainer:
             import torch.nn as nn
 
             self.policy_kwargs["activation_fn"] = nn.ReLU if activation == "relu" else nn.Tanh
+        if model_cfg.get("share_features_extractor") is not None:
+            # False：value head 用自己的特徵分支，critic 的大梯度不會把
+            # policy 的 encoder 一起帶歪（實測 value_loss ~60-120 時 KL 會爆到 5+）。
+            self.policy_kwargs["share_features_extractor"] = bool(
+                model_cfg.get("share_features_extractor")
+            )
         self.hyperparams: dict[str, Any] = {
             "gamma": float(model_cfg.get("gamma", 0.997)),
             "learning_rate": float(model_cfg.get("learning_rate", 2.5e-4)),
