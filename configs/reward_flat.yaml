@@ -1,0 +1,47 @@
+# 平整度導向獎勵：正向加分、不扣分。
+# 概念：越平（bumpiness 越小）每步加越多、沒有洞再追加；不做任何每步扣分，
+# 因此不存在「快點死就不會被扣」的擺爛捷徑（唯一的負分是 top_out）。
+survival_start: 0.02
+survival_decay_per_frame: 0.0
+survival_floor: 0.02
+speed_bonus_max: 0.0
+speed_bonus_frames: 60.0
+piece_lock_bonus: 0.0
+
+single: 1.0
+double: 3.0
+triple: 6.0
+tetris: 12.0
+
+tspin_mini: 2.0
+tspin_single: 4.0
+tspin_double: 8.0
+tspin_triple: 12.0
+
+combo_bonus_per_level: 0.5
+combo_bonus_cap: 5
+b2b_multiplier: 1.5
+b2b_flat: 0.0
+perfect_clear: 20.0
+
+top_out: -20.0
+
+garbage_sent_per_line: 0.2
+garbage_received_per_line: -0.1
+garbage_efficiency: 0.0
+
+new_hole: 0.0
+hole_state: 0.0
+height_state: 0.0
+height_threshold: 14.0
+bumpiness_state: 0.0
+
+# 正向平整度：flat_bonus = per_unit * max(0, ref - bumpiness)（每步）
+flat_bonus_per_unit: 0.06
+flat_bonus_ref: 6.0
+zero_hole_bonus: 0.2
+
+schedule:
+  survival_phase_fraction: 0.0
+  survival_multiplier: 1.0
+  attack_multiplier_late: 1.0

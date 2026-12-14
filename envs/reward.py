@@ -43,6 +43,9 @@ ORIGINAL_REWARD: dict[str, Any] = {
     "height_state": 0.0,
     "height_threshold": 12.0,
     "bumpiness_state": 0.0,
+    "flat_bonus_per_unit": 0.0,
+    "flat_bonus_ref": 6.0,
+    "zero_hole_bonus": 0.0,
     "piece_lock_bonus": 0.0,
     "survival_start": 0.0,
     "survival_decay_per_frame": 0.0,
@@ -75,6 +78,9 @@ DEFAULT_REWARD: dict[str, Any] = {
     "height_state": -0.02,
     "height_threshold": 12.0,
     "bumpiness_state": -0.05,
+    "flat_bonus_per_unit": 0.0,
+    "flat_bonus_ref": 6.0,
+    "zero_hole_bonus": 0.0,
     "piece_lock_bonus": 0.0,
     "survival_start": 0.01,
     "survival_decay_per_frame": 0.0,
@@ -202,6 +208,17 @@ class RewardCalculator:
             float(cfg["height_state"]) * max(0.0, height_after - float(cfg["height_threshold"]))
         )
         components["bumpiness_state"] = float(cfg["bumpiness_state"]) * bumpiness_after
+
+        # 正向平整度獎勵（越平加越多，不扣分）：
+        #   flat_bonus = per_unit * max(0, ref - bumpiness_after)
+        #   bumpiness 超過 ref 只是拿不到加分（不會被扣），避免「快點死就不會被扣」的擺爛捷徑。
+        #   zero_hole_bonus：盤面沒有洞時每步額外加分。
+        components["flat_bonus"] = float(cfg.get("flat_bonus_per_unit", 0.0)) * max(
+            0.0, float(cfg.get("flat_bonus_ref", 6.0)) - bumpiness_after
+        )
+        components["zero_hole_bonus"] = (
+            float(cfg.get("zero_hole_bonus", 0.0)) if holes_after == 0 else 0.0
+        )
 
         total = float(sum(components.values()))
         components["total"] = total

@@ -42,6 +42,9 @@ hole_state: -0.01
 height_state: -0.005
 height_threshold: 14.0
 bumpiness_state: -0.01
+flat_bonus_per_unit: 0.0
+flat_bonus_ref: 6.0
+zero_hole_bonus: 0.0
 
 schedule:
   survival_phase_fraction: 0.0
