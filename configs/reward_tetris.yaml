@@ -1,0 +1,48 @@
+# Tetris（長條消四行）導向獎勵：在「正向平整度」之上，把消行權重改成
+# 偏好疊高、留一條井、用 I 消四行。
+#   單行/雙行/三行的權重壓低（0.3 / 0.8 / 1.5），tetris 拉到 30。
+#   b2b_flat 從 0 加到 3：連續 tetris 額外加分。
+#   flat_bonus / zero_hole_bonus 保留（正向、不扣分）。
+survival_start: 0.02
+survival_decay_per_frame: 0.0
+survival_floor: 0.02
+speed_bonus_max: 0.0
+speed_bonus_frames: 60.0
+piece_lock_bonus: 0.0
+
+single: 0.3
+double: 0.8
+triple: 1.5
+tetris: 30.0
+
+tspin_mini: 2.0
+tspin_single: 4.0
+tspin_double: 8.0
+tspin_triple: 12.0
+
+combo_bonus_per_level: 0.2
+combo_bonus_cap: 5
+b2b_multiplier: 1.5
+b2b_flat: 3.0
+perfect_clear: 20.0
+
+top_out: -20.0
+
+garbage_sent_per_line: 0.2
+garbage_received_per_line: -0.1
+garbage_efficiency: 0.0
+
+new_hole: 0.0
+hole_state: 0.0
+height_state: 0.0
+height_threshold: 14.0
+bumpiness_state: 0.0
+
+flat_bonus_per_unit: 0.06
+flat_bonus_ref: 6.0
+zero_hole_bonus: 0.2
+
+schedule:
+  survival_phase_fraction: 0.0
+  survival_multiplier: 1.0
+  attack_multiplier_late: 1.0
