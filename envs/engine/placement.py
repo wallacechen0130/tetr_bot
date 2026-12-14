@@ -98,6 +98,65 @@ def _reachable_states(
     return origin_row, seen
 
 
+def _tuck_states(
+    board: Board,
+    kind: str,
+    *,
+    allow_180: bool,
+) -> list[Piece]:
+    """用「帶重力的 BFS」找出包含 tuck 在內的所有可達落點。
+
+    原本的 `_reachable_states` 只在出生列橫向移動／旋轉，之後直接 hard drop，
+    因此「先降下去、再塞進屋簷」的 tuck 型落點（多數 T-spin triple / 深層
+    spin 必須這樣進）完全找不到。這裡把 soft drop 也當成一種動作：
+
+        state = (row, col, rotation)，動作 = 左/右/旋轉（含 kick）/下降一格
+
+    只在「無法再下降」時視為落點（貼地），最後再 hard drop 正常化 cells。
+    狀態數上限約 20×10×4 = 800，每個方塊一次，成本可接受。
+    """
+
+    origin_row, origin_col = spawn_origin(kind, board.cols, board.buffer_rows)
+    start = Piece(kind, 0, origin_row, origin_col)
+    if board.collides(start.cells()):
+        return []
+    seen: set[tuple[int, int, int]] = {(start.row, start.col, start.rotation)}
+    stack: list[Piece] = [start]
+    landings: dict[tuple[tuple[int, int], ...], Piece] = {}
+
+    while stack:
+        piece = stack.pop()
+        below = piece.moved(1, 0)
+        grounded = board.collides(below.cells())
+        if grounded:
+            landed = hard_drop_row(board, piece)
+            if not board.collides(landed.cells()):
+                landings.setdefault(landed.cells(), landed)
+
+        moves: list[Piece] = []
+        for d_col in (-1, 1):
+            moved = piece.moved(0, d_col)
+            if not board.collides(moved.cells()):
+                moves.append(moved)
+        if not grounded:
+            moves.append(below)
+        for direction in (1, -1, 2):
+            if direction == 2 and not allow_180:
+                continue
+            rotated, _kick = try_rotate(board, piece, direction, allow_180=allow_180)
+            if rotated is not None:
+                moves.append(rotated)
+
+        for candidate in moves:
+            state = (candidate.row, candidate.col, candidate.rotation)
+            if state in seen:
+                continue
+            seen.add(state)
+            stack.append(candidate)
+
+    return list(landings.values())
+
+
 def enumerate_placements(
     board: Board,
     kind: str,
@@ -105,6 +164,7 @@ def enumerate_placements(
     hold_used: bool = False,
     allow_180: bool = True,
     allow_kicked_placements: bool = True,
+    allow_tuck: bool = False,  # 實驗中：正常盤面幾乎找不到額外落點，先預設關閉
 ) -> list[Placement]:
     """列出指定方塊在目前棋盤上的所有候選落點。"""
 
@@ -155,4 +215,17 @@ def enumerate_placements(
             kicked.setdefault(key, candidate)
 
     placements.update(kicked)
+
+    if allow_tuck:
+        for piece in _tuck_states(board, kind, allow_180=allow_180):
+            candidate = Placement(
+                kind=kind,
+                rotation=piece.rotation,
+                cells=piece.cells(),
+                hold_used=hold_used,
+                rotated=piece.rotation != 0,
+                kick_index=0,
+            )
+            placements.setdefault(candidate.dedup_key(), candidate)
+
     return list(placements.values())

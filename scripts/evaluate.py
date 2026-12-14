@@ -42,6 +42,15 @@ def build_agent(kind: str, *, depth: int, model_path: str | None, seed: int):
     return HeuristicAgent(depth=depth, seed=seed)
 
 
+def _make_env(args) -> gym.Env:
+    kwargs = {}
+    if args.apm is not None:
+        kwargs["opponent_apm"] = float(args.apm)
+    if args.piece_time is not None:
+        kwargs["piece_time"] = float(args.piece_time)
+    return gym.make(args.env_id, **kwargs)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Tetris AI 評估")
     parser.add_argument("--agent", default="heuristic", choices=["heuristic", "random", "policy", "ppo", "scripted"])
@@ -55,11 +64,13 @@ def main() -> None:
     parser.add_argument("--max-steps", type=int, default=400)
     parser.add_argument("--out-json", default="logs/report.json")
     parser.add_argument("--out-md", default="logs/report.md")
+    parser.add_argument("--apm", type=float, default=None, help="覆寫對手 APM（垃圾行壓力）")
+    parser.add_argument("--piece-time", type=float, default=None, help="覆寫每顆方塊耗時（秒），越小 PPS 越高")
     args = parser.parse_args()
 
     if args.difficulty_suite:
         suite = run_difficulty_suite(
-            lambda: gym.make(args.env_id),
+            lambda: _make_env(args),
             episodes=1,
             max_steps=args.max_steps,
             seed=args.seed,
@@ -74,7 +85,7 @@ def main() -> None:
     if args.tier:
         controller = DifficultyController(args.tier, clock=FakeClock(), seed=args.seed)
     runner = BenchmarkRunner(
-        lambda: gym.make(args.env_id),
+        lambda: _make_env(args),
         agent,
         controller=controller,
         seed=args.seed,

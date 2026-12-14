@@ -20,6 +20,7 @@ def main() -> None:
     parser.add_argument("--checkpoint-dir", default=None)
     parser.add_argument("--network", default=None, choices=["small_cnn", "cnn", "resnet", "cnn_attention", "transformer"])
     parser.add_argument("--out", default="logs/il_result.json")
+    parser.add_argument("--init-model", default=None, help="從現有 .pt 權重微調（而不是從頭訓練）")
     args = parser.parse_args()
 
     config = ILConfig.from_dict(load_yaml(args.config))
@@ -32,6 +33,14 @@ def main() -> None:
     config.limit = args.limit
 
     trainer = ILTrainer(config, device=args.device)
+    if args.init_model:
+        from pathlib import Path
+
+        from trainers.common import load_checkpoint
+
+        if Path(args.init_model).is_file():
+            load_checkpoint(args.init_model, trainer.model, map_location=trainer.device)
+            print(f"[train_il] 從 {args.init_model} 微調（不是從頭訓練）")
     result = trainer.fit(epochs=args.epochs)
     write_json(args.out, result)
     print(json.dumps(result, indent=2, ensure_ascii=False))
