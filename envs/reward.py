@@ -49,6 +49,8 @@ ORIGINAL_REWARD: dict[str, Any] = {
     "well_bonus": 0.0,
     "well_min_height": 4.0,
     "well_depth_scale": 0.0,
+    "well_gap_bonus": 0.0,
+    "well_gap_cap": 6.0,
     "piece_lock_bonus": 0.0,
     "survival_start": 0.0,
     "survival_decay_per_frame": 0.0,
@@ -87,6 +89,8 @@ DEFAULT_REWARD: dict[str, Any] = {
     "well_bonus": 0.0,
     "well_min_height": 4.0,
     "well_depth_scale": 0.0,
+    "well_gap_bonus": 0.0,
+    "well_gap_cap": 6.0,
     "piece_lock_bonus": 0.0,
     "survival_start": 0.01,
     "survival_decay_per_frame": 0.0,
@@ -239,6 +243,25 @@ class RewardCalculator:
                 components["well_bonus"] = 0.0
         else:
             components["well_bonus"] = 0.0
+
+        # 連續的「谷／井」形狀加分：對每一欄，看它比左右鄰居低多少（邊欄看唯一的鄰居）。
+        #   谷深 = max(0, min(鄰居高度) - 本欄高度)，上限 well_gap_cap
+        #   well_gap_bonus * 總谷深（每步）。比「剛好一欄是空的」寬鬆得多，
+        #   在還沒築出完整井之前就能給出梯度（v3 實測 well_bonus 幾乎從未觸發）。
+        gap_bonus = float(cfg.get("well_gap_bonus", 0.0))
+        if gap_bonus > 0.0:
+            hs = heights_from_grid(after.board).astype(float)
+            cap = float(cfg.get("well_gap_cap", 6.0))
+            total_gap = 0.0
+            for i in range(hs.size):
+                neigh = []
+                if i > 0: neigh.append(hs[i - 1])
+                if i + 1 < hs.size: neigh.append(hs[i + 1])
+                if neigh:
+                    total_gap += min(cap, max(0.0, float(min(neigh)) - float(hs[i])))
+            components["well_gap_bonus"] = gap_bonus * total_gap
+        else:
+            components["well_gap_bonus"] = 0.0
 
         total = float(sum(components.values()))
         components["total"] = total

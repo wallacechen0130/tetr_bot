@@ -45,6 +45,8 @@ zero_hole_bonus: 0.2
 well_bonus: 0.35
 well_min_height: 4.0
 well_depth_scale: 0.25
+well_gap_bonus: 0.0
+well_gap_cap: 6.0
 
 schedule:
   survival_phase_fraction: 0.0
