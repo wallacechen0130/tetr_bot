@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from envs.engine.board import bumpiness_from_grid, holes_from_grid, max_height_from_grid
+from envs.engine.board import bumpiness_from_grid, heights_from_grid, holes_from_grid, max_height_from_grid
 from envs.engine.events import StepEvents
 from envs.engine.rules import ClearType
 from envs.engine.simulator import GameSnapshot
@@ -46,6 +46,8 @@ ORIGINAL_REWARD: dict[str, Any] = {
     "flat_bonus_per_unit": 0.0,
     "flat_bonus_ref": 6.0,
     "zero_hole_bonus": 0.0,
+    "well_bonus": 0.0,
+    "well_min_height": 4.0,
     "piece_lock_bonus": 0.0,
     "survival_start": 0.0,
     "survival_decay_per_frame": 0.0,
@@ -81,6 +83,8 @@ DEFAULT_REWARD: dict[str, Any] = {
     "flat_bonus_per_unit": 0.0,
     "flat_bonus_ref": 6.0,
     "zero_hole_bonus": 0.0,
+    "well_bonus": 0.0,
+    "well_min_height": 4.0,
     "piece_lock_bonus": 0.0,
     "survival_start": 0.01,
     "survival_decay_per_frame": 0.0,
@@ -219,6 +223,19 @@ class RewardCalculator:
         components["zero_hole_bonus"] = (
             float(cfg.get("zero_hole_bonus", 0.0)) if holes_after == 0 else 0.0
         )
+
+        # 井（well）加分：盤面「剛好只有一欄是空的」、且其他欄都已疊到 well_min_height 以上
+        # 就每步加 well_bonus。正向加分、不扣分 → 鼓勵疊高留一條乾淨的井給 I 方塊消四行。
+        well_bonus = float(cfg.get("well_bonus", 0.0))
+        if well_bonus > 0.0:
+            heights = heights_from_grid(after.board)
+            empty = heights == 0
+            if int(empty.sum()) == 1 and int(heights[~empty].min(initial=0)) >= int(cfg.get("well_min_height", 4.0)):
+                components["well_bonus"] = well_bonus
+            else:
+                components["well_bonus"] = 0.0
+        else:
+            components["well_bonus"] = 0.0
 
         total = float(sum(components.values()))
         components["total"] = total

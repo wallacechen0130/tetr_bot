@@ -1,0 +1,54 @@
+# 80 維落點空間 + 取樣溫度的 PPO。
+#
+# 三個關鍵設定（對應「取樣溫度 policy」的三個要求）：
+# 1. policy_class: temperature → logits 先除以 τ 再建分佈；forward（rollout
+#    取樣 + log_prob）與 evaluate_actions（PPO 更新的 log_prob）走同一個
+#    `_get_action_dist_from_latent`，importance ratio 不會歪。
+# 2. τ 排程 0.15 -> 0.6（前 20% 步數固定在 0.15，之後線性退火）→ 一開始
+#    靠近似 argmax 站穩，後段恢復探索，避免只是複讀 BC。
+# 3. net_arch [256] + activation_fn relu，與 IL 的 head.policy 結構一致，
+#    warm start 才能完整重現 IL（含 policy/value head）。
+#
+# IL logits 很平（max softmax 0.37），實測直接對 IL 取樣：
+#   τ=1.0 → 41 顆 / 3 行 ；τ=0.3 → 80/16 ；τ=0.1 → 225/77（argmax 172/53）
+env:
+  env_id: TetrisSurvival-v0
+  n_envs: 8
+  vec: subproc
+  mode: survival
+  opponent_apm: 0.0
+  piece_time: 0.25         # 4 PPS（原本 0.5 = 2 PPS），練手速與決策密度
+  reward_config: configs/reward_tetris2.yaml
+
+model:
+  network: resnet
+  policy_class: temperature
+  temperature:
+    start: 0.25
+    end: 0.4               # 0.6 會讓 rollout 退化成 52 顆；0.3 取樣仍接近 argmax
+    hold_fraction: 0.2
+  net_arch: [256]
+  activation_fn: relu
+  share_features_extractor: false   # critic 的大梯度不要帶歪 policy encoder
+  gamma: 0.997
+  learning_rate: 3.0e-5        # τ=0.15 會把 logits 放大 ~6.7x，等效學習率要按比例縮小
+  n_steps: 512
+  batch_size: 512
+  n_epochs: 2
+  clip_range: 0.05
+  ent_coef: 0.004
+  vf_coef: 0.2
+  gae_lambda: 0.95
+  max_grad_norm: 0.5
+
+train:
+  total_timesteps: 600000
+  seed: 12345
+  il_warm_start: checkpoints/il-dagger80-r1/best.pt
+
+checkpoint:
+  dir: checkpoints/ppo-tetris2
+  save_freq: 50000
+
+logging:
+  tensorboard: logs/tensorboard

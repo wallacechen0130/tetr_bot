@@ -1,0 +1,51 @@
+# Tetris 階段 v2（溫和版）：
+#   - 保留 reward_flat 的全部設定（單行 1 / 雙行 3 / 三行 6 不動，平整度加分不變）
+#   - tetris 12 → 30、b2b_flat 0 → 2
+#   - 新增「井」正向加分：盤面剛好一欄是空的、且其他欄都疊到 well_min_height 以上，
+#     每放一顆加 0.25 → 鼓勵疊高、留一條乾淨的井給 I 方塊消四行
+# （前一次 reward_tetris 把單行壓到 0.3，結果連基本清行都不做、成績掉到 303/110）
+survival_start: 0.02
+survival_decay_per_frame: 0.0
+survival_floor: 0.02
+speed_bonus_max: 0.0
+speed_bonus_frames: 60.0
+piece_lock_bonus: 0.0
+
+single: 1.0
+double: 3.0
+triple: 6.0
+tetris: 30.0
+
+tspin_mini: 2.0
+tspin_single: 4.0
+tspin_double: 8.0
+tspin_triple: 12.0
+
+combo_bonus_per_level: 0.5
+combo_bonus_cap: 5
+b2b_multiplier: 1.5
+b2b_flat: 2.0
+perfect_clear: 20.0
+
+top_out: -20.0
+
+garbage_sent_per_line: 0.2
+garbage_received_per_line: -0.1
+garbage_efficiency: 0.0
+
+new_hole: 0.0
+hole_state: 0.0
+height_state: 0.0
+height_threshold: 14.0
+bumpiness_state: 0.0
+
+flat_bonus_per_unit: 0.06
+flat_bonus_ref: 6.0
+zero_hole_bonus: 0.2
+well_bonus: 0.25
+well_min_height: 4.0
+
+schedule:
+  survival_phase_fraction: 0.0
+  survival_multiplier: 1.0
+  attack_multiplier_late: 1.0

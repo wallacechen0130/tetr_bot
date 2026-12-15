@@ -40,6 +40,8 @@ bumpiness_state: 0.0
 flat_bonus_per_unit: 0.06
 flat_bonus_ref: 6.0
 zero_hole_bonus: 0.2
+well_bonus: 0.0
+well_min_height: 4.0
 
 schedule:
   survival_phase_fraction: 0.0
