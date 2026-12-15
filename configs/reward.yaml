@@ -38,6 +38,7 @@ flat_bonus_ref: 6.0
 zero_hole_bonus: 0.0
 well_bonus: 0.0
 well_min_height: 4.0
+well_depth_scale: 0.0
 
 # ---- 放置速度（預設 0 = 不啟用；scaffold 課程用） ----
 piece_lock_bonus: 0.0

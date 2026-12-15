@@ -48,6 +48,7 @@ ORIGINAL_REWARD: dict[str, Any] = {
     "zero_hole_bonus": 0.0,
     "well_bonus": 0.0,
     "well_min_height": 4.0,
+    "well_depth_scale": 0.0,
     "piece_lock_bonus": 0.0,
     "survival_start": 0.0,
     "survival_decay_per_frame": 0.0,
@@ -85,6 +86,7 @@ DEFAULT_REWARD: dict[str, Any] = {
     "zero_hole_bonus": 0.0,
     "well_bonus": 0.0,
     "well_min_height": 4.0,
+    "well_depth_scale": 0.0,
     "piece_lock_bonus": 0.0,
     "survival_start": 0.01,
     "survival_decay_per_frame": 0.0,
@@ -231,7 +233,8 @@ class RewardCalculator:
             heights = heights_from_grid(after.board)
             empty = heights == 0
             if int(empty.sum()) == 1 and int(heights[~empty].min(initial=0)) >= int(cfg.get("well_min_height", 4.0)):
-                components["well_bonus"] = well_bonus
+                depth = int(heights[~empty].min(initial=0)) - int(cfg.get("well_min_height", 4.0))
+                components["well_bonus"] = well_bonus * (1.0 + float(cfg.get("well_depth_scale", 0.0)) * max(0, depth))
             else:
                 components["well_bonus"] = 0.0
         else:
