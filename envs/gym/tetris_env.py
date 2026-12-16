@@ -179,6 +179,21 @@ class TetrisEnv(gym.Env):
         board.cells[:, well_col] = 0
         self.sim.current = "I"
 
+    def _apply_valley_prefill(self) -> None:
+        """課程（prefill="valley"）：一面 6–8 高的牆，隨機一欄低 1–3 格形成谷；方塊不強制（照 bag 抽）。
+
+        比 prefill="well" 難：不給現成的 4 深井、也不給 I，要學會在谷邊繼續疊、維持並加深谷，
+        等 I 來了再消四行。
+        """
+
+        board = self.sim.board
+        bottom = board.buffer_rows + board.visible_rows
+        base = int(self.np_random.integers(6, 9))
+        col = int(self.np_random.integers(0, board.cols))
+        depth = int(self.np_random.integers(1, 4))
+        board.cells[bottom - base :, :] = 1
+        board.cells[bottom - base : bottom - base + depth, col] = 0
+
     def action_masks(self) -> np.ndarray:
         """sb3-contrib MaskablePPO 需要的 bool mask。"""
 
@@ -201,8 +216,11 @@ class TetrisEnv(gym.Env):
         self.sim.reset(seed if seed is not None else self._seed)
         self.opponent.reset()
         self.reward.set_progress(0.0)
-        if self.prefill == "well" and float(self.np_random.random()) < self.prefill_prob:
-            self._apply_well_prefill()
+        if self.prefill in ("well", "valley") and float(self.np_random.random()) < self.prefill_prob:
+            if self.prefill == "well":
+                self._apply_well_prefill()
+            else:
+                self._apply_valley_prefill()
         self._refresh_turn()
         observation = self.encoder.encode(self.sim.snapshot(), self._mask)
         return observation, self._info()
