@@ -30,6 +30,7 @@ class ILConfig:
     topk_soft_targets: int = 3
     topk_weight: float = 0.3
     topk_temperature: float = 0.5
+    temperature: float = 1.0
     grad_clip: float = 1.0
     hidden_dim: int = 256
     dropout: float = 0.0
@@ -62,6 +63,7 @@ class ILConfig:
             early_stopping_patience=int(train_cfg.get("early_stopping_patience", cls.early_stopping_patience)),
             topk_soft_targets=int(train_cfg.get("topk_soft_targets", cls.topk_soft_targets)),
             topk_temperature=float(train_cfg.get("topk_temperature", cls.topk_temperature)),
+            temperature=float(train_cfg.get("temperature", cls.temperature)),
             hidden_dim=int(model_cfg.get("hidden_dim", cls.hidden_dim)),
             dropout=float(model_cfg.get("dropout", cls.dropout)),
             num_workers=int(data_cfg.get("num_workers", cls.num_workers)),
@@ -125,6 +127,10 @@ class ILTrainer:
         mask = batch["mask"].to(self.device)
         target = batch["action"].to(self.device)
         logits, _ = self.model(board, vector, mask)
+        # temperature < 1 → 訓練出更銳利的策略（PPO 是取樣動作，太軟的 BC
+        # 會讓 rollout 變成接近亂玩）
+        if getattr(self.config, "temperature", 1.0) != 1.0:
+            logits = logits / float(self.config.temperature)
         # logits 已把不合法動作壓到 -1e9，必須用 masked 版本計算 loss：
         # 若直接呼叫 cross_entropy(label_smoothing>0)，平滑項會把 -1e9 一起平均，
         # 以實際盤面（約 47% 動作不合法）實測會讓 loss 從 ~3.4 爆到 ~1e7。

@@ -63,6 +63,8 @@ def main() -> None:
     ap.add_argument("--episodes", type=int, default=8)
     ap.add_argument("--eval-apm", type=float, default=None, help="評估時的對手 APM（要與訓練環境一致）")
     ap.add_argument("--eval-piece-time", type=float, default=None, help="評估時的每顆耗時（秒）")
+    ap.add_argument("--seed-jitter", action="store_true", help="每輪把 train.seed 加一個偏移，避免固定 seed 造成同一個定點")
+    ap.add_argument("--always-continue", action="store_true", help="不看是否贏過最佳，每輪都從剛訓完的 final 繼續（課程學習用）")
     ap.add_argument("--dir", default="checkpoints/auto")
     ap.add_argument("--min-minutes", type=int, default=35, help="剩餘時間少於這個分鐘數就不再開新的一輪")
     args = ap.parse_args()
@@ -92,8 +94,16 @@ def main() -> None:
         iteration += 1
         print(f"[auto] === round {iteration}（剩 {remaining/60:.1f} 小時，base={best}）===", flush=True)
         started = time.time()
+        cfg_path = args.config
+        if args.seed_jitter:
+            import yaml as _yaml
+            base_cfg = _yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
+            base_seed = int(base_cfg.get("train", {}).get("seed", 12345))
+            base_cfg.setdefault("train", {})["seed"] = base_seed + iteration * 7919
+            cfg_path = str(out_dir / f"config_r{iteration}.yaml")
+            Path(cfg_path).write_text(_yaml.safe_dump(base_cfg, allow_unicode=True), encoding="utf-8")
         code = _run(
-            [py, "-m", "scripts.train_ppo", "--config", args.config,
+            [py, "-m", "scripts.train_ppo", "--config", cfg_path,
              "--resume", str(best), "--timesteps", str(args.steps)],
             log_path,
         )
@@ -127,6 +137,9 @@ def main() -> None:
             best = out_dir / "best.zip"
             shutil.copyfile(final, best)
             shutil.copyfile(out_dir / f"eval_round{iteration}.json", out_dir / "eval_best.json")
+        if args.always_continue and final.is_file():
+            best = final
+            print(f"[auto] always-continue：下一輪從 {best.name} 續訓", flush=True)
 
     print(f"[auto] 結束。最佳模型：{best}（{best_pieces:.1f} 顆 / {best_lines:.1f} 行）", flush=True)
 
