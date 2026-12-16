@@ -77,6 +77,8 @@ class TetrisEnv(gym.Env):
         config_path: str = "configs/default.yaml",
         rules_path: str = "configs/rules_tetrio.yaml",
         max_pieces: int = 5000,
+        prefill: str | None = None,
+        prefill_prob: float = 1.0,
     ) -> None:
         super().__init__()
         self.config_data = config if config is not None else _cached_config(config_path)
@@ -107,6 +109,8 @@ class TetrisEnv(gym.Env):
         self.reward = RewardCalculator(reward_config or self.config_data.get("reward", {}))
         self.opponent = AttackPacer(self.game_config.opponent_apm, seed=self._seed)
         self.max_pieces = int(max_pieces)
+        self.prefill = prefill
+        self.prefill_prob = float(prefill_prob)
         self.render_mode = render_mode
 
         self._action_map: dict[int, Placement] = {}
@@ -160,6 +164,21 @@ class TetrisEnv(gym.Env):
     def set_opponent_apm(self, apm: float) -> None:
         self.opponent.apm = float(max(apm, 0.0))
 
+    def _apply_well_prefill(self) -> None:
+        """課程（prefill="well"）：預填一面 6–9 高的牆，最右欄留一條空井，當前方塊設為 I。
+
+        目的：先讓策略在「已經留好井」的局面學會用 I 方塊消四行（tetris），
+        而不是在正常開局中同時摸索「疊高 + 留井 + 消四行」。
+        """
+
+        board = self.sim.board
+        well_col = board.cols - 1
+        height = int(self.np_random.integers(6, 10))
+        bottom = board.buffer_rows + board.visible_rows
+        board.cells[bottom - height :, :well_col] = 1
+        board.cells[:, well_col] = 0
+        self.sim.current = "I"
+
     def action_masks(self) -> np.ndarray:
         """sb3-contrib MaskablePPO 需要的 bool mask。"""
 
@@ -182,6 +201,8 @@ class TetrisEnv(gym.Env):
         self.sim.reset(seed if seed is not None else self._seed)
         self.opponent.reset()
         self.reward.set_progress(0.0)
+        if self.prefill == "well" and float(self.np_random.random()) < self.prefill_prob:
+            self._apply_well_prefill()
         self._refresh_turn()
         observation = self.encoder.encode(self.sim.snapshot(), self._mask)
         return observation, self._info()

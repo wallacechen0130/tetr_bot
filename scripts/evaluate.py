@@ -48,6 +48,9 @@ def _make_env(args) -> gym.Env:
         kwargs["opponent_apm"] = float(args.apm)
     if args.piece_time is not None:
         kwargs["piece_time"] = float(args.piece_time)
+    if getattr(args, "prefill", None):
+        kwargs["prefill"] = args.prefill
+        kwargs["prefill_prob"] = float(args.prefill_prob)
     return gym.make(args.env_id, **kwargs)
 
 
@@ -66,6 +69,8 @@ def main() -> None:
     parser.add_argument("--out-md", default="logs/report.md")
     parser.add_argument("--apm", type=float, default=None, help="覆寫對手 APM（垃圾行壓力）")
     parser.add_argument("--piece-time", type=float, default=None, help="覆寫每顆方塊耗時（秒），越小 PPS 越高")
+    parser.add_argument("--prefill", default=None, help="課程預填盤面（例如 well）")
+    parser.add_argument("--prefill-prob", type=float, default=1.0, help="每次 reset 預填的機率")
     args = parser.parse_args()
 
     if args.difficulty_suite:

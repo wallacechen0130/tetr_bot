@@ -69,6 +69,10 @@ class PPOTrainer:
             from envs.config import load_yaml as _load_yaml
 
             self.env_kwargs["reward_config"] = _load_yaml(str(env_cfg["reward_config"]))
+        if env_cfg.get("prefill"):
+            self.env_kwargs["prefill"] = str(env_cfg["prefill"])
+        if env_cfg.get("prefill_prob") is not None:
+            self.env_kwargs["prefill_prob"] = float(env_cfg["prefill_prob"])
         if env_cfg.get("piece_time") is not None:
             # 每顆方塊耗時（秒）：0.5 = 2 PPS、0.25 = 4 PPS。越小越吃手速與決策。
             self.env_kwargs["piece_time"] = float(env_cfg["piece_time"])
